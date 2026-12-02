@@ -7,7 +7,49 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.4] — 2026-12-03
+
+Re-release. `v0.2.2` and `v0.2.3` were tagged but never reached PyPI: their
+release runs were cancelled after 24 h without a runner. 0.2.4 is the first
+PyPI release after 0.2.1 and ships the current `develop` head, so it carries
+the 0.2.2/0.2.3 content plus everything merged since.
+
+Summary of what reaches PyPI users of 0.2.1:
+
+- **Portable store seam and live schema changes** (from 0.2.2): `_url`,
+  `describe_backend`, `portable_sql`, `execute_ddl`/`should_run_ddl` and
+  `begin_write`; a public schema-change module with preflight, lock-cost,
+  `add_deferrable_fk` and `observe_fk`.
+- **Deployment assets**: declared PostgreSQL server/replica, WAL offsite and
+  nightly dump lanes, `wal_level=logical` with more WAL senders/slots, atomic
+  WAL archiving, and offsite WAL confirmation by size + sha256.
+- **Dependencies**: the unused `scitex-core` dependency is dropped (0.2.3).
+- **SQLite correctness** (since 0.2.3): literal path handling and preserved
+  reconnect policy; array shape metadata parsed as literals (never executed);
+  NULL/zero-row/all-NULL array handling aligned with the main reader;
+  read-only inspection and duplicate previews; validation before transaction
+  effects in CSV import/export, DDL flags/versions and batch sizes;
+  exclusively allocated temporary copies; native exception classes preserved;
+  configured busy timeout preserved; `VACUUM INTO` destinations bound.
+- **Lint**: the leaf-owned STX-DB002 warning for direct store-related
+  environment lookups passed to `Path`.
+- **Documentation**: README, quick starts, CLI, installation, migration,
+  mixin and observer guidance corrected against verified behavior; the
+  bundled Sphinx HTML is refreshed from the strict build.
+
+### Changed
+- The release workflow no longer runs through the vendored Spartan-only
+  `.github/ci/*-in-sif.sh` scripts (removed). Tests run through the same org
+  `pytest-matrix` reusable as PR CI, on the tagged commit; build, PyPI trusted
+  publishing and the GitHub Release run on GitHub-hosted runners. A preflight
+  refuses a tag that is not on `main`, does not match `pyproject.toml`, or is
+  already on PyPI.
+
 ### Fixed
+- The temporary-copy cleanup tests compared full listings of the shared system
+  temp directory, which concurrent xdist workers and other CI jobs also write
+  (nightly `main` failure 2026-12-02). They now observe a directory each test
+  owns via `tempfile.tempdir`; the real `mkstemp` still allocates there.
 - Configure subprocess coverage declaratively via coverage `patch = ["subprocess"]`; `tests/conftest.py` no longer writes `.pth` files into site-packages or overwrites caller-owned coverage environment variables.
 
 ### Documentation

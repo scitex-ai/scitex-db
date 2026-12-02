@@ -1,9 +1,9 @@
 """Owned native files verify temporary-copy identity and cleanup isolation."""
 
-from contextlib import closing
-from pathlib import Path
 import sqlite3
 import tempfile
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 
@@ -24,8 +24,20 @@ def _rows(path):
 
 
 @pytest.fixture
-def copy_directory():
-    return Path(tempfile.gettempdir())
+def copy_directory(tmp_path_factory):
+    # The cleanup assertions compare the copy directory's full listing before
+    # and after. The shared system temp dir (on CI, RUNNER_TEMP) is written by
+    # concurrent xdist workers and other jobs, so that comparison raced. Use
+    # the stdlib's documented `tempfile.tempdir` setting to give this test a
+    # directory it owns; the real mkstemp still allocates the copies there.
+    owned = tmp_path_factory.mktemp("copies")
+    previous = tempfile.tempdir
+    tempfile.tempdir = str(owned)
+    try:
+        assert Path(tempfile.gettempdir()) == owned
+        yield owned
+    finally:
+        tempfile.tempdir = previous
 
 
 @pytest.fixture(params=["missing", "directory"])
@@ -59,12 +71,17 @@ def _owner():
 
 
 @pytest.mark.parametrize("filename", ["signal.db", "recording?.db", "日本語 signal.db"])
-def test_same_basename_copies_preserve_each_owners_rows_and_cleanup(tmp_path, copy_directory, filename):
+def test_same_basename_copies_preserve_each_owners_rows_and_cleanup(
+    tmp_path, copy_directory, filename
+):
     # Arrange
     left, right = tmp_path / "left", tmp_path / "right"
     left.mkdir()
     right.mkdir()
-    first, second = left / (tmp_path.name + filename), right / (tmp_path.name + filename)
+    first, second = (
+        left / (tmp_path.name + filename),
+        right / (tmp_path.name + filename),
+    )
     _seed(first, 42)
     _seed(second, 84)
     original = first.read_bytes(), second.read_bytes()
@@ -81,12 +98,18 @@ def test_same_basename_copies_preserve_each_owners_rows_and_cleanup(tmp_path, co
         owner1.close()
         owner2.close()
     # Assert
-    assert (observed, other_survives, first.read_bytes(), second.read_bytes(), set(copy_directory.iterdir())) == (
-        (True, [(42,)], [(84,)]), True, *original, entries
-    )
+    assert (
+        observed,
+        other_survives,
+        first.read_bytes(),
+        second.read_bytes(),
+        set(copy_directory.iterdir()),
+    ) == ((True, [(42,)], [(84,)]), True, *original, entries)
 
 
-def test_temporary_copy_does_not_overwrite_or_remove_legacy_named_file(tmp_path, copy_directory):
+def test_temporary_copy_does_not_overwrite_or_remove_legacy_named_file(
+    tmp_path, copy_directory
+):
     # Arrange
     source = tmp_path / (tmp_path.name + "signal.db")
     _seed(source, 42)
@@ -107,20 +130,28 @@ def test_temporary_copy_does_not_overwrite_or_remove_legacy_named_file(tmp_path,
     assert preserved == b"owned unrelated witness"
 
 
-def test_copy_source_failure_leaves_no_allocated_file_or_owned_path(invalid_source, copy_directory):
+def test_copy_source_failure_leaves_no_allocated_file_or_owned_path(
+    invalid_source, copy_directory
+):
     # Arrange
     owner = _owner()
     entries = set(copy_directory.iterdir())
     # Act
     error = _copy_error(owner, invalid_source)
-    observed = isinstance(error, OSError), set(copy_directory.iterdir()), owner.temp_path
+    observed = (
+        isinstance(error, OSError),
+        set(copy_directory.iterdir()),
+        owner.temp_path,
+    )
     owner.close()
     # Assert
     assert observed == (True, entries, None)
 
 
 @pytest.mark.parametrize("mode", ["rw", "rwc"])
-def test_writable_temporary_copy_preserves_original_and_cleans_its_file(tmp_path, copy_directory, mode):
+def test_writable_temporary_copy_preserves_original_and_cleans_its_file(
+    tmp_path, copy_directory, mode
+):
     # Arrange
     source = tmp_path / (tmp_path.name + "original.db")
     _seed(source, 42)
@@ -133,12 +164,19 @@ def test_writable_temporary_copy_preserves_original_and_cleans_its_file(tmp_path
         db.execute("INSERT INTO signal VALUES (84)")
         during = db.conn.execute("SELECT sample FROM signal ORDER BY sample").fetchall()
     # Assert
-    assert (temporary.exists(), source.read_bytes(), _rows(source), initial, during, set(copy_directory.iterdir())) == (
-        False, original, [(42,)], [(42,)], [(42,), (84,)], entries
-    )
+    assert (
+        temporary.exists(),
+        source.read_bytes(),
+        _rows(source),
+        initial,
+        during,
+        set(copy_directory.iterdir()),
+    ) == (False, original, [(42,)], [(42,)], [(42,), (84,)], entries)
 
 
-def test_readonly_temporary_copy_refuses_writes_preserves_original_and_cleans_its_file(tmp_path, copy_directory):
+def test_readonly_temporary_copy_refuses_writes_preserves_original_and_cleans_its_file(
+    tmp_path, copy_directory
+):
     # Arrange
     source = tmp_path / (tmp_path.name + "original.db")
     _seed(source, 42)
@@ -150,6 +188,11 @@ def test_readonly_temporary_copy_refuses_writes_preserves_original_and_cleans_it
         error = _readonly_error(db)
         during = db.execute("SELECT sample FROM signal").fetchall()
     # Assert
-    assert (isinstance(error, sqlite3.OperationalError), temporary.exists(), source.read_bytes(), _rows(source), during, set(copy_directory.iterdir())) == (
-        True, False, original, [(42,)], [(42,)], entries
-    )
+    assert (
+        isinstance(error, sqlite3.OperationalError),
+        temporary.exists(),
+        source.read_bytes(),
+        _rows(source),
+        during,
+        set(copy_directory.iterdir()),
+    ) == (True, False, original, [(42,)], [(42,)], entries)
