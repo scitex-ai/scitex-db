@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/postgres/backup/scitex-pg-dump@.{service,timer}`: template units that
+  run the nightly dump lane (`dump-primary.sh`, same 900 s bound, same
+  `OnFailure=` alert) for any further cluster, e.g. one inside a container via
+  `SCITEX_PG_EXEC="docker exec ..."`. Env `~/.scitex/pg/dump-NAME.env`, log
+  `dump-NAME.log`; the timer has no default schedule and is refused by systemd
+  until a `schedule.conf` drop-in states one.
+
 ## [0.2.4] — 2026-12-03
 
 Re-release. `v0.2.2` and `v0.2.3` were tagged but never reached PyPI: their
