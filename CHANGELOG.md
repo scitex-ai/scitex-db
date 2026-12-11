@@ -99,6 +99,9 @@ Summary of what reaches PyPI users of 0.2.1:
 - Reject invalid SQLite CSV export batch sizes before SQL or output changes,
   preventing zero-size loops and accidental output truncation.
 
+- Align SQLite backup progress annotations with the existing two-integer public
+  callback and three-integer native adapter, without changing invocation behavior.
+
 - Close SQLite backup destination connections even when a progress callback
   raises, preserving the existing callback and wrapped-error behavior.
 
