@@ -25,8 +25,24 @@ PGHOST="${SCITEX_PG_DUMP_HOST:-127.0.0.1}"
 PGPORT="${SCITEX_PG_PORT:-55432}"
 KEEP_DAYS="${SCITEX_PG_DUMP_KEEP_DAYS:-7}"
 SSH_KEY="${SCITEX_PG_SSH_KEY:-}"
+# Readability gate. A dump that exists and is non-empty can still be cut short
+# (container killed mid-stream, disk full) and only fail on the day it is
+# needed. With SCITEX_PG_DUMP_VERIFY=1 each dump must be listable by
+# `pg_restore --list` (read on stdin through SCITEX_PG_EXEC, so a docker exec
+# prefix needs -i) and at least SCITEX_PG_DUMP_MIN_BYTES long. Off by default
+# so an instance whose exec prefix has no stdin keeps its current behaviour.
+VERIFY="${SCITEX_PG_DUMP_VERIFY:-0}"
+MIN_BYTES="${SCITEX_PG_DUMP_MIN_BYTES:-1}"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new)
 [ -n "$SSH_KEY" ] && SSH_OPTS+=(-i "$SSH_KEY")
+# SCITEX_PG_RSH replaces ssh entirely (same calling convention: HOST CMD...),
+# as in wal-sync-primary.sh.
+if [ -n "${SCITEX_PG_RSH:-}" ]; then
+  read -r -a RSH <<< "$SCITEX_PG_RSH"
+else
+  RSH=(ssh "${SSH_OPTS[@]}")
+fi
+remote(){ "${RSH[@]}" "$SCITEX_PG_OFFSITE_HOST" "$1" < /dev/null; }
 
 # PER-RUN, not per-day. --ignore-existing never rewrites a shipped artifact
 # (a corrupted re-dump must not overwrite a good one), but with a DATE-only
@@ -43,13 +59,28 @@ mkdir -p "$SCITEX_PG_DUMP_DIR"; chmod 700 "$SCITEX_PG_DUMP_DIR"
 # --- 1. dump each database, streaming out of the server context ------------
 for db in $DBS; do
   f="$SCITEX_PG_DUMP_DIR/${db}-${DATE}.dump"
-  if $SCITEX_PG_EXEC pg_dump -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$db" -Fc > "$f" 2>/dev/null \
-     && [ -s "$f" ]; then
-    echo "dumped $db -> $(basename "$f") ($(stat -c %s "$f") B)"
-  else
+  if ! { $SCITEX_PG_EXEC pg_dump -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$db" -Fc > "$f" 2>/dev/null \
+         && [ -s "$f" ]; }; then
     rm -f "$f"   # a zero-byte artifact is worse than an absent one
     fail "DUMP FAILED: $db"
+    continue
   fi
+  size=$(stat -c %s "$f")
+  if [ "$VERIFY" = 1 ]; then
+    entries=$($SCITEX_PG_EXEC pg_restore --list < "$f" 2>/dev/null | grep -c '^[0-9]')
+    if [ "$size" -lt "$MIN_BYTES" ] || [ "${entries:-0}" -eq 0 ]; then
+      # Removed, not kept: an unreadable artifact shipped offsite would be
+      # counted as a good backup by every later check.
+      rm -f "$f"
+      fail "DUMP UNREADABLE: $db ($size B, min $MIN_BYTES B, $entries TOC entries)"
+      continue
+    fi
+    echo "verified $db: pg_restore --list reads $entries TOC entries"
+  fi
+  # Checksum beside the dump (sha256sum format, relative name) so a restore
+  # anywhere can check the copy it was handed: `sha256sum -c NAME.sha256`.
+  (cd "$SCITEX_PG_DUMP_DIR" && sha256sum "$(basename "$f")" > "$(basename "$f").sha256")
+  echo "dumped $db -> $(basename "$f") ($size B, sha256 $(cut -c1-12 "$f.sha256"))"
 done
 
 # --- 2. globals: fallback is loud absence, not silence ---------------------
@@ -65,9 +96,9 @@ fi
 find "$SCITEX_PG_DUMP_DIR" -maxdepth 1 -type f -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/pruned /'
 
 # --- 4. push (idempotent; never rewrite a shipped artifact) ----------------
-ssh "${SSH_OPTS[@]}" "$SCITEX_PG_OFFSITE_HOST" "mkdir -p $SCITEX_PG_OFFSITE_DUMP_PATH" >/dev/null 2>&1 \
+remote "mkdir -p $SCITEX_PG_OFFSITE_DUMP_PATH" >/dev/null 2>&1 \
   || { fail "offsite mkdir failed"; exit "$RC"; }
-if rsync -a --ignore-existing -e "ssh ${SSH_OPTS[*]}" "$SCITEX_PG_DUMP_DIR/" \
+if rsync -a --ignore-existing -e "${RSH[*]}" "$SCITEX_PG_DUMP_DIR/" \
      "$SCITEX_PG_OFFSITE_HOST:$SCITEX_PG_OFFSITE_DUMP_PATH/" >/dev/null 2>&1; then
   echo "pushed"
 else
@@ -79,7 +110,7 @@ fi
 for db in $DBS; do
   b="${db}-${DATE}.dump"
   lb=$(stat -c %s "$SCITEX_PG_DUMP_DIR/$b" 2>/dev/null || echo missing-local)
-  rb=$(ssh "${SSH_OPTS[@]}" "$SCITEX_PG_OFFSITE_HOST" "stat -c %s $SCITEX_PG_OFFSITE_DUMP_PATH/$b 2>/dev/null" 2>/dev/null | tail -1)
+  rb=$(remote "stat -c %s $SCITEX_PG_OFFSITE_DUMP_PATH/$b 2>/dev/null" 2>/dev/null | tail -1)
   if [ "$lb" = "${rb:-absent}" ]; then
     echo "CONFIRMED offsite: $b ($lb B)"
   else

@@ -101,6 +101,24 @@ directory.
     tail ~/.scitex/pg/logs/dump-NAME.log                     # CONFIRMED offsite: ... per database
     systemctl --user enable --now scitex-pg-dump@NAME.timer
 
+### Readability gate and checksums (`SCITEX_PG_DUMP_VERIFY=1`)
+
+A dump that exists and is non-empty can still be cut short. With
+`SCITEX_PG_DUMP_VERIFY=1` each dump must be listable by `pg_restore --list`
+(read on stdin through `SCITEX_PG_EXEC`, so a `docker exec` prefix needs `-i`)
+and at least `SCITEX_PG_DUMP_MIN_BYTES` long; otherwise it is removed and the
+run fails, so an unreadable file is never shipped and counted as a backup.
+Every dump gets a `NAME.dump.sha256` beside it (relative name), shipped with
+it, so a restore anywhere can run `sha256sum -c NAME.dump.sha256`.
+
+### Instance `clew-store` (the Hub's per-project Clew store)
+
+The Clew store is its own cluster (`scitex-hub-prod-clew_store-1`): tenant
+namespaces, RLS policies and tenant logins are not in the hub dump. Use
+`dump.env.clew-store.nas-03.example` (own dump dir and offsite path, verify on)
+with a schedule drop-in, e.g. `OnCalendar=*-*-* 04:50,16:50:00 UTC`, five
+minutes after the hub instance. Its globals file is what rebuilds the roles.
+
 The alert wiring is checked without side effects by starting an instance that
 has no env file: systemd fails it before the script runs, and the `OnFailure=`
 record lands in `~/.scitex/pg/logs/alerts.log`.
