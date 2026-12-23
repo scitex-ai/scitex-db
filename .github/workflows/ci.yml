@@ -79,4 +79,5 @@ jobs:
       runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
       fail_on_warning: true
       upload_artifact: true
-      bundle_dir: src/scitex_db/_sphinx_html
+      # No bundle_dir: the release builds the documentation into the wheel
+      # (.github/ci/build-docs-bundle.sh), so no bot PR after every push.

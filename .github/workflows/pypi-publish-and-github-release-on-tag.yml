@@ -108,7 +108,10 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --upgrade build
+          python -m pip install '.[docs]'
+          bash .github/ci/build-docs-bundle.sh src/scitex_db/_sphinx_html
           python -m build --outdir dist
+          python -m zipfile -l dist/*.whl | grep '_sphinx_html/index.html' || { echo "::error::wheel without documentation"; exit 1; }
           ls -l dist
           [ "$(find dist -mindepth 1 | wc -l)" -eq 2 ]
           test -f "dist/scitex_db-$RELEASE_VERSION.tar.gz"
