@@ -127,6 +127,35 @@ record lands in `~/.scitex/pg/logs/alerts.log`.
     tail -3 ~/.scitex/pg/logs/alerts.log
     systemctl --user reset-failed scitex-pg-dump@NAME-failtest.service
 
+## Weekly full copy (`basebackup-primary.sh`)
+
+Archived WAL can only be replayed from a full physical copy (base backup), and
+the logical dumps are no substitute for one. The older the copy, the longer the
+chain of WAL that must be whole. `scitex-pg-basebackup.timer` makes one a week.
+
+- The copy carries the WAL that makes it consistent, so it also starts without
+  the archive.
+- It counts only when it can be read to its end, contains `backup_manifest` and
+  `global/pg_control`, and has the same SHA-256 offsite.
+- Older copies go only after a new one is confirmed. `SCITEX_PG_BASE_KEEP` stay
+  offsite, one stays locally. Files with other names are never touched.
+- `basebackup-primary.sh --check-age` exits 1 when the newest offsite copy is
+  missing or `SCITEX_PG_BASE_MAX_AGE_DAYS` old. Run it daily: a timer that never
+  fires cannot report itself.
+
+Install:
+
+    cp -f basebackup-primary.sh ~/.scitex/pg/bin/
+    cp -f basebackup.env.nas-03.example ~/.scitex/pg/basebackup.env   # edit
+    cp -f scitex-pg-basebackup.{service,timer} ~/.config/systemd/user/
+    systemctl --user daemon-reload
+    systemctl --user start scitex-pg-basebackup.service    # one run by hand first
+    systemctl --user enable --now scitex-pg-basebackup.timer
+
+Restore to a moment: unpack the copy into an empty folder (mode 0700), run
+`pg_verifybackup -n` on it, set `restore_command`, `recovery_target_time` and
+`recovery_target_action`, create `recovery.signal`, start the server.
+
 ## Trust prerequisites, stated rather than assumed
 
 - nas-03 → nas-02 ssh as `id_mesh` (authorized 2026-08-27; the alias without

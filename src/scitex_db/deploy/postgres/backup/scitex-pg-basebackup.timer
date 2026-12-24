@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly full copy of the primary, Saturdays 20:15 UTC (Sundays 05:15 JST)
+
+[Timer]
+# The time zone is written out: without it the scheduler uses the host's own.
+OnCalendar=Sat *-*-* 20:15:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,18 @@
+[Unit]
+Description=Weekly full copy of the primary (base backup), pushed offsite and confirmed there by SHA-256
+Documentation=https://github.com/scitex-ai/scitex-db
+After=network-online.target
+Wants=network-online.target
+OnFailure=scitex-pg-backup-alert@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.scitex/pg/basebackup.env
+# A full copy holds every row and every password hash.
+UMask=0077
+Nice=19
+IOSchedulingClass=idle
+# Self-bounding: 4.2 GB at the limited rate takes about two minutes, plus the push.
+ExecStart=/usr/bin/timeout 3600 %h/.scitex/pg/bin/basebackup-primary.sh
+StandardOutput=append:%h/.scitex/pg/logs/basebackup.log
+StandardError=append:%h/.scitex/pg/logs/basebackup.log

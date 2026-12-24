@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/postgres/backup/basebackup-primary.sh` with a weekly timer: a full physical copy of the
+  primary, confirmed on the second machine by SHA-256, the newest three kept. `--check-age` fails
+  when no recent copy exists. Archived WAL can only be replayed from such a copy.
+
 ## [0.3.1] — 2026-12-25
 
 ### Added
