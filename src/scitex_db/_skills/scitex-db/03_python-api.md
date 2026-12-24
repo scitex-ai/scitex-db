@@ -64,9 +64,9 @@ This does not establish PostgreSQL error parity or change SQL construction.
 `insert_many`/`replace_many` return `None` if a valid `where` excludes all
 nonempty input rows, without batch INSERT/REPLACE. A `where` that cannot be
 evaluated for a row raises `ValueError` and writes nothing.
-With an existing table, an empty input list returns `None` from all three.
-All three batch methods require a positive, non-bool integer `batch_size`.
-Invalid sizes are refused before SQL or transaction entry, preserving prior work.
+These and `update_many` return `None` for an empty list if the table exists.
+All need a positive, non-bool integer `batch_size`; others are refused before
+SQL or transaction entry.
 Valid calls retain their transaction policy, not an atomicity guarantee.
 See [13_mixins.md](13_mixins.md#sqlite-batch-size-preconditions) for limits,
 owners and native controls.
