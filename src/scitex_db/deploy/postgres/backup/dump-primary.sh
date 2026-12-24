@@ -24,6 +24,10 @@ PGUSER="${SCITEX_PG_DUMP_USER:-svc_backup}"
 PGHOST="${SCITEX_PG_DUMP_HOST:-127.0.0.1}"
 PGPORT="${SCITEX_PG_PORT:-55432}"
 KEEP_DAYS="${SCITEX_PG_DUMP_KEEP_DAYS:-7}"
+# Days a dump stays on the SECOND machine; empty = for ever, as before.
+# "Gone from backups within 90 days" needs 89 here: with a run every 12 hours
+# each file is removed before it is 90 days old.
+OFFSITE_KEEP_DAYS="${SCITEX_PG_OFFSITE_KEEP_DAYS:-}"
 SSH_KEY="${SCITEX_PG_SSH_KEY:-}"
 # Readability gate. A dump that exists and is non-empty can still be cut short
 # (container killed mid-stream, disk full) and only fail on the day it is
@@ -54,6 +58,32 @@ remote(){ "${RSH[@]}" "$SCITEX_PG_OFFSITE_HOST" "$1" < /dev/null; }
 DATE=$(date -u +%Y%m%dT%H%M%SZ)
 RC=0
 fail(){ echo "ALERT: $*"; RC=1; }
+
+# Offsite files older than OFFSITE_KEEP_DAYS, one name per line. The age is read
+# from the NAME (the moment of the dump), so neither the other clock nor a copied
+# mtime decides. Only names this instance writes; anything else is left alone.
+offsite_expired(){
+  local cutoff names db pattern="globals"
+  cutoff=$(date -u -d "-${OFFSITE_KEEP_DAYS} days" +%Y%m%dT%H%M%SZ) || return 1
+  for db in $DBS; do pattern="$pattern|$db"; done
+  names=$(remote "ls -1 $SCITEX_PG_OFFSITE_DUMP_PATH/") || return 1
+  printf '%s\n' "$names" \
+    | grep -E "^($pattern)-[0-9]{8}T[0-9]{6}Z\.(dump|dump\.sha256|sql)$" \
+    | awk -v cutoff="$cutoff" '
+        { stamp = $0; sub(/\.(dump|dump\.sha256|sql)$/, "", stamp)
+          stamp = substr(stamp, length(stamp) - 15)
+          if (stamp < cutoff) print }'
+  return 0
+}
+
+# --offsite-dry-run: say what step 6 would remove, change nothing.
+if [ "${1:-}" = "--offsite-dry-run" ]; then
+  : "${OFFSITE_KEEP_DAYS:?set SCITEX_PG_OFFSITE_KEEP_DAYS}"
+  expired=$(offsite_expired) || { echo "ALERT: cannot list offsite"; exit 1; }
+  for f in $expired; do echo "would remove offsite $f"; done
+  echo "would remove $(printf '%s' "$expired" | grep -c .) file(s) older than $OFFSITE_KEEP_DAYS days"
+  exit 0
+fi
 mkdir -p "$SCITEX_PG_DUMP_DIR"; chmod 700 "$SCITEX_PG_DUMP_DIR"
 
 # --- 1. dump each database, streaming out of the server context ------------
@@ -117,5 +147,22 @@ for db in $DBS; do
     fail "$b NOT offsite intact (local=$lb remote=${rb:-absent})"
   fi
 done
+
+# --- 6. offsite retention: only when THIS run is safe over there -----------
+if [ -n "$OFFSITE_KEEP_DAYS" ]; then
+  if [ "$RC" -ne 0 ]; then
+    echo "offsite retention skipped: this run has an alert"
+  elif expired=$(offsite_expired); then
+    for f in $expired; do
+      if remote "rm -f $SCITEX_PG_OFFSITE_DUMP_PATH/$f"; then
+        echo "pruned offsite $f"
+      else
+        fail "offsite removal failed: $f"
+      fi
+    done
+  else
+    fail "offsite retention: cannot list the second machine"
+  fi
+fi
 
 exit "$RC"

@@ -24,6 +24,7 @@ OnFailure=scitex-pg-backup-alert@%n.service
 
 [Service]
 Type=oneshot
+UMask=0077
 EnvironmentFile=%h/.scitex/pg/dump-%i.env
 ExecStart=/usr/bin/timeout 900 %h/.scitex/pg/bin/dump-primary.sh
 StandardOutput=append:%h/.scitex/pg/logs/dump-%i.log
