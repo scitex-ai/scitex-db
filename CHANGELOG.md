@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `dump-primary.sh`: `SCITEX_PG_OFFSITE_KEEP_DAYS` removes this instance's copies on the second
+  machine after that many days, only when the run's own dumps are confirmed there. Unset, they stay
+  for ever, as before. `--offsite-dry-run` names what would go.
+
+### Security
+
+- `scitex-pg-dump@.service` writes its files for the owner only (`UMask=0077`).
+
 ## [0.3.0] — 2026-12-24
 
 **Behaviour change:** a `where` that cannot be evaluated in SQLite
