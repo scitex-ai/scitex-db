@@ -59,16 +59,17 @@ continued-read and format controls:
 `tests/scitex_db/_sqlite3/_SQLite3Mixins/test__RowMixin_errors.py`.
 This does not establish PostgreSQL error parity or change SQL construction.
 
-## Filtered SQLite batches
+## SQLite batches
 
-`insert_many`/`replace_many` return `None` when a valid `where` excludes
-all nonempty input rows; no batch INSERT/REPLACE executes. This case preserves
-rows and schema in `ro` and `rwc`. Transaction-entry/commit policy is
-unchanged; this is not an atomicity or pending-work guarantee.
-See [13_mixins.md](13_mixins.md#sqlite-batch-filters-and-transaction-boundaries)
-for predicate and transaction limits.
-Owner: `_SQLite3Mixins/_BatchMixin.py::_run_many`; native controls:
-`tests/scitex_db/_sqlite3/_SQLite3Mixins/test__BatchMixin_filter.py`.
+`insert_many`/`replace_many` return `None` if a valid `where` excludes all
+input rows, without batch INSERT/REPLACE. A `where` that cannot be
+evaluated for a row raises `ValueError` and writes nothing.
+These and `update_many` return `None` for an empty list if the table exists.
+All need a positive, non-bool integer `batch_size`; others are refused before
+SQL or transaction entry.
+Transaction policy is unchanged; atomicity is not guaranteed.
+See [13_mixins.md](13_mixins.md#sqlite-batch-size-preconditions) for limits,
+owners and native controls.
 
 ## SQLite lock waits
 
