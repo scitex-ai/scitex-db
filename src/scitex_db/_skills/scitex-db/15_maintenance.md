@@ -109,8 +109,7 @@ There are no `ok` or `fixed` keys.
 What `loadability` means, for every table:
 
 - `rows`: every value outside the BLOB columns can be read.
-- `arrays`: every array of `save_array` can be decompressed and decoded, and its
-  content matches the hash that was stored with it.
+- `arrays`: every array of `save_array` can be decoded and matches its stored hash.
 - `blobs`: every object of `save_blob` can be decoded. A pickle is decompressed
   only, because loading it runs code; damage inside a pickle is not found.
 
