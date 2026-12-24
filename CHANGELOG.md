@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-25
+
 ### Added
 
 - `dump-primary.sh`: `SCITEX_PG_OFFSITE_KEEP_DAYS` removes this instance's copies on the second
