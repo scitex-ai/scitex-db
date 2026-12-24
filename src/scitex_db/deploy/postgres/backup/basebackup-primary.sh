@@ -65,6 +65,10 @@ PGHOST="${SCITEX_PG_BASE_HOST:-127.0.0.1}"
 PGPORT="${SCITEX_PG_PORT:-55432}"
 PGUSER="${SCITEX_PG_BASE_USER:-svc_replica}"
 RATE="${SCITEX_PG_BASE_RATE:-40M}"
+# The server ignores this name, a pooler in front of it does not: PgBouncer
+# refuses the name pg_basebackup sends by itself, "replication".
+DB=()
+[ -n "${SCITEX_PG_BASE_DBNAME:-}" ] && DB=(-d "dbname=$SCITEX_PG_BASE_DBNAME")
 
 umask 077
 mkdir -p "$SCITEX_PG_BASE_DIR" || die "cannot create $SCITEX_PG_BASE_DIR"
@@ -78,7 +82,7 @@ trap 'rm -f -- "$PART"' EXIT
 # so it can be started even when the archive is lost. The word splitting of
 # SCITEX_PG_EXEC is wanted: it is a command prefix.
 # shellcheck disable=SC2086
-$SCITEX_PG_EXEC pg_basebackup -w -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" \
+$SCITEX_PG_EXEC pg_basebackup -w -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" "${DB[@]}" \
   -D - -F tar -X fetch --max-rate="$RATE" --label="$NAME" < /dev/null |
   gzip -1 > "$PART" || die "copy failed"
 

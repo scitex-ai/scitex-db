@@ -82,7 +82,7 @@ def lane(tmp_path):
     rsh.chmod(0o755)
     local = tmp_path / "local"
 
-    def run(*args, container="no-such-container"):
+    def run(*args, container="no-such-container", **more):
         env = {
             **os.environ,
             "FAKE_REMOTE_HOME": str(far_home),
@@ -93,6 +93,7 @@ def lane(tmp_path):
             "SCITEX_PG_BASE_DIR": str(local),
             "SCITEX_PG_BASE_USER": "copier",
             "SCITEX_PG_PORT": "5432",
+            **more,
         }
         return subprocess.run(
             ["bash", str(SCRIPT), *args], env=env, capture_output=True, text=True
@@ -121,6 +122,16 @@ def test_copy_arrives_offsite_with_the_same_bytes(cluster, lane):
     # Assert
     near = [p.read_bytes() for p in lane.local.glob("base-*.tar.gz")]
     assert near == [p.read_bytes() for p in lane.far.glob("base-*.tar.gz")] != []
+
+
+@needs_docker
+def test_a_database_name_for_a_pooler_does_not_disturb_the_copy(cluster, lane):
+    # Arrange
+    name = {"SCITEX_PG_BASE_DBNAME": "only_the_pooler_reads_this"}
+    # Act
+    done = lane(container=cluster, **name)
+    # Assert
+    assert done.returncode == 0, done.stdout + done.stderr
 
 
 @needs_docker
