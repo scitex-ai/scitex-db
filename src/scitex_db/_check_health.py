@@ -16,6 +16,8 @@ from typing import Any, Dict, List
 import pandas as pd
 import scitex_logging as slogging
 
+from ._loadability import array_faults, blob_faults, find_faults, quote, row_faults
+
 log = slogging.getLogger(__name__)
 
 
@@ -84,7 +86,7 @@ def check_health(
 
             total_rows = 0
             for table_name in table_names:
-                cursor.execute(f"SELECT COUNT(*) FROM {table_name}")
+                cursor.execute(f"SELECT COUNT(*) FROM {quote(table_name)}")
                 row_count = cursor.fetchone()[0]
                 total_rows += row_count
                 results["tables"].append(
@@ -164,26 +166,22 @@ def check_health(
     except Exception as ee:
         results["issues"].append(f"Unexpected error: {ee}")
 
-    # Test loadability
-    results["loadability"]["rows"] = is_rows_loadable(db_path, verbose=verbose)
-    results["loadability"]["arrays"] = is_arrays_loadable(
-        db_path, verbose=verbose
-    )
-    results["loadability"]["blobs"] = is_blobs_loadable(
-        db_path, verbose=verbose
-    )
-
-    # Add loadability issues
-    if not results["loadability"]["rows"]:
-        results["issues"].append("Rows are not loadable")
-    if not results["loadability"]["arrays"]:
-        results["issues"].append("Arrays are not loadable")
-    if not results["loadability"]["blobs"]:
-        results["issues"].append("Blobs are not loadable")
+    # Test loadability. A file that could not be scanned at all (not a database,
+    # locked) is not read again; its loadability stays False.
+    if results["integrity"] != "UNKNOWN":
+        for name, check in _LOADABILITY_CHECKS.items():
+            faults = find_faults(db_path, check)
+            results["loadability"][name] = not faults
+            results["issues"].extend(
+                f"{name.capitalize()} are not loadable: {fault}" for fault in faults
+            )
 
     # Generate summary
     health_score = 100
     health_score -= len(results["issues"]) * 20
+    # Data that cannot be read is never "healthy", however short the list is
+    if results["integrity"] != "OK" or not all(results["loadability"].values()):
+        health_score = min(health_score, 40)
     health_score = max(0, health_score)
 
     results["health_score"] = health_score
@@ -221,121 +219,85 @@ def check_health(
     return results
 
 
+_LOADABILITY_CHECKS = {
+    "rows": row_faults,
+    "arrays": array_faults,
+    "blobs": blob_faults,
+}
+
+
+def _is_loadable(name: str, db_path: str, table_name: str, verbose: bool) -> bool:
+    faults = find_faults(db_path, _LOADABILITY_CHECKS[name], table_name)
+    if verbose:
+        for fault in faults:
+            log.warning(f"{name.capitalize()} of {db_path} are not loadable: {fault}")
+    return not faults
+
+
 def is_rows_loadable(
     db_path: str, table_name: str = None, verbose: bool = False
 ) -> bool:
-    """Check if database/table is loadable without errors
+    """Check that every row can be read (without its BLOB columns)
 
     Parameters
     ----------
     db_path : str
-        Path to database file
+        Path to database file, opened read-only
     table_name : str, optional
         Specific table to test. If None, tests all tables
     verbose : bool, default False
-        Print detailed error information
+        Log what cannot be read
 
     Returns
     -------
     bool
-        True if loadable, False otherwise
+        True if all of them can be read, False otherwise
     """
-    import scitex as stx
-
-    try:
-        with stx.io.load(db_path) as db:
-            if table_name:
-                db.get_rows(table_name, limit=1)
-                return True
-            else:
-                table_names = db.get_table_names()
-                for tname in table_names:
-                    db.get_rows(tname, limit=1)
-                return True
-    except Exception as ee:
-        if verbose:
-            log.warning(f"Load failed for {db_path}/{table_name}: {ee}")
-        return False
+    return _is_loadable("rows", db_path, table_name, verbose)
 
 
 def is_arrays_loadable(
     db_path: str, table_name: str = None, verbose: bool = False
 ) -> bool:
-    """Check if arrays in database/table are loadable
+    """Check that every array of ``save_array`` can be decoded and matches its hash
 
     Parameters
     ----------
     db_path : str
-        Path to database file
+        Path to database file, opened read-only
     table_name : str, optional
         Specific table to test. If None, tests all tables
     verbose : bool, default False
-        Print detailed error information
+        Log what cannot be read
 
     Returns
     -------
     bool
-        True if arrays loadable, False otherwise
+        True if all of them can be read, False otherwise
     """
-    import scitex as stx
-
-    try:
-        with stx.io.load(db_path) as db:
-            if table_name:
-                db.load_arrays(table_name)
-                return True
-            else:
-                table_names = db.get_table_names()
-                for tname in table_names:
-                    try:
-                        db.load_arrays(tname)
-                    except:
-                        continue
-                return True
-    except Exception as ee:
-        if verbose:
-            log.warning(f"Array load failed for {db_path}/{table_name}: {ee}")
-        return False
+    return _is_loadable("arrays", db_path, table_name, verbose)
 
 
 def is_blobs_loadable(
     db_path: str, table_name: str = None, verbose: bool = False
 ) -> bool:
-    """Check if blobs in database/table are loadable
+    """Check that every object of ``save_blob`` can be decoded (pickles are not unpickled)
 
     Parameters
     ----------
     db_path : str
-        Path to database file
+        Path to database file, opened read-only
     table_name : str, optional
         Specific table to test. If None, tests all tables
     verbose : bool, default False
-        Print detailed error information
+        Log what cannot be read
 
     Returns
     -------
     bool
-        True if blobs loadable, False otherwise
+        True if all of them can be read, False otherwise
     """
-    import scitex as stx
-
-    try:
-        with stx.io.load(db_path) as db:
-            if table_name:
-                db.load_blob(table_name)
-                return True
-            else:
-                table_names = db.get_table_names()
-                for tname in table_names:
-                    try:
-                        db.load_blob(tname)
-                    except:
-                        continue
-                return True
-    except Exception as ee:
-        if verbose:
-            log.warning(f"Blob load failed for {db_path}/{table_name}: {ee}")
-        return False
+    return _is_loadable("blobs", db_path, table_name, verbose)
 
 
 def batch_health_check(

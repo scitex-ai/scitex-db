@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] CLI reference
-  [DETAILS] Actual inspection, consent/provider limits, discovery and skill commands.
+  [DETAILS] Actual inspection, health checks, discovery and skill commands.
 tags: [scitex-db-cli-reference, scitex-db]
 ---
 
@@ -46,7 +46,7 @@ explicit table selection, unchanged fixture bytes and help disclosure.
 | Command | Current scope |
 |---|---|
 | `inspect-db` | Read-only SQLite path inspection; human summary or JSON |
-| `check-health` | Provider preflight and consent guard; provider-present scans/repairs remain separately unqualified |
+| `check-health` | Read every row, array and blob; status per file, JSON, exit code 1 for a fault |
 | `list-python-apis` | Fixed advertised list of three maintenance helpers, not exhaustive API introspection |
 | `mcp list-tools` | Empty tool inventory; no MCP server start/serve command |
 | `skills list/get/install` | Bundled guidance discovery, retrieval and local installation |
@@ -100,28 +100,17 @@ above cover their own behaviors.
 scitex-db check-health <db_path> [<db_path> ...] [--fix] [--yes] [--quiet] [--dry-run] [--json]
 ```
 
-Paths must already exist. One path dispatches to the Python `check_health`;
-multiple paths dispatch to `batch_health_check`. `--fix` requests repair and
-requires `--yes`/`-y`, except that `--fix --dry-run` clears the repair flag first.
-That combination prints a generic banner and continues the non-repair path;
-it does not produce an issue-by-issue repair plan. `--dry-run` alone also
-continues the non-repair health path. With a provider present, neither form is
-a promise to avoid database access. `--quiet` reduces human output. The accepted
-`--json` flag does not serialize health results.
+Paths must already exist. The command prints one line per file, the status and
+the path; the details go to the log (stderr) unless `--quiet`. `--json` (also
+before the command) prints one object, path to report of `check_health`.
 
-When the `scitex` loadability provider cannot be found, the CLI exits with
-code 1, empty stdout and a named missing-provider error on stderr before any
-SQLite scan or repair. Core installs do not supply this provider. The presence
-check does not import or validate its implementation. `--fix` without `--yes`
-still refuses with code 2 before this preflight; `--fix --dry-run` never
-repairs. Neither health JSON nor provider functionality is implemented by
-this guard.
+Exit codes: 0 when every file is `HEALTHY`, 1 when one is not, 2 for `--fix`
+without `--yes`. `--fix --dry-run` runs the check without the repair flag.
+`--fix` repairs no damage at present; restore a damaged file from a backup.
 
-Owner: `scitex_db.__main__.check_health`. Actual subprocess controls in
-`tests/scitex_db/test___main__.py` cover ordinary/quiet/JSON/global-JSON,
-confirmed-fix/dry-run, multiple paths, consent priority and a real exclusive
-SQLite lock. They qualify missing-provider refusal and file/row preservation;
-provider-present health/loadability/repair behavior remains unverified.
+What is read and what counts as a fault: [15_maintenance.md](15_maintenance.md).
+Owner: `scitex_db.__main__.check_health`; tests: `tests/scitex_db/test___main__.py`
+and `tests/scitex_db/test__loadability.py`.
 
 ### scitex-db list-python-apis
 
@@ -183,8 +172,8 @@ custom-destination checks below.
 ## Behavioral evidence and remaining scope
 
 Existing leaf subprocess controls in `tests/scitex_db/test___main__.py` cover
-configuration disclosure, inspection values and flags, and missing-provider
-health/consent behavior. Inspection and count-boundary tests are named above.
+configuration disclosure, inspection values and flags, and health
+checks with their consent rule. Inspection and count-boundary tests are named above.
 `tests/scitex_db/test__skills.py` checks selected Python method names in skill
 examples statically; it does not execute every CLI example or install skills.
 
@@ -192,6 +181,6 @@ The reviewed owned CLI fixtures separately check help depth, root versus
 command JSON, the three advertised helper names, empty MCP inventory, exact
 leaf/owning-provider skill bytes, and custom-destination dry-run/symlink/copy
 results. Source and installed-command evidence do not qualify public wheels,
-minimum Python/platforms, native PostgreSQL, provider-present health/repair,
+minimum Python/platforms, native PostgreSQL, repair,
 agent adoption, generated/served docs or hosted availability. Static Markdown
 checks and successful builds do not establish those results.

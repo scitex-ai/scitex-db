@@ -256,38 +256,40 @@ def _health_cli_result(case, before, after, multiple=False, deadline=60, check_b
     return observed
 
 
-def _missing_health_provider(observed):
-    return (
-        observed["exit"] == 1
-        and observed["stdout"] == ""
-        and "cannot find the 'scitex' loadability provider" in observed["stderr"]
-        and "No checks or repairs were attempted" in observed["stderr"]
-        and not observed["timed_out"]
-        and observed["bytes_unchanged"]
+@pytest.mark.parametrize(
+    "after", [[], ["--quiet"], ["--fix", "--yes"], ["--fix", "--dry-run"]]
+)
+def test_health_cli_prints_the_status_of_each_file(health_cli_files, after):
+    # Arrange
+    paths, _ = health_cli_files
+    # Act
+    observed = _health_cli_result(health_cli_files, [], after, multiple=True)
+    # Assert
+    assert (observed["exit"], observed["stdout"].splitlines(), observed["bytes_unchanged"]) == (
+        0,
+        [f"HEALTHY\t{path}" for path in paths],
+        True,
     )
 
 
-@pytest.mark.parametrize(
-    "before,after",
-    [([], []), ([], ["--quiet"]), ([], ["--json"]), (["--json"], []),
-     ([], ["--fix", "--yes"]), ([], ["--fix", "--dry-run"])],
-)
-def test_health_cli_names_missing_provider(health_cli_files, before, after):
+@pytest.mark.parametrize("before,after", [([], ["--json"]), (["--json"], [])])
+def test_health_cli_gives_json(health_cli_files, before, after):
     # Arrange
-    case = health_cli_files
+    paths, _ = health_cli_files
     # Act
-    observed = _health_cli_result(case, before, after)
+    observed = _health_cli_result(health_cli_files, before, after)
     # Assert
-    assert _missing_health_provider(observed)
+    assert json.loads(observed["stdout"])[str(paths[0])]["status"] == "HEALTHY"
 
 
-def test_health_cli_preflight_rejects_multiple_paths(health_cli_files):
+def test_health_cli_exits_with_one_for_a_damaged_file(health_cli_files):
     # Arrange
-    case = health_cli_files
+    paths, _ = health_cli_files
+    paths[1].write_bytes(b"This is not a SQLite database.\n")
     # Act
-    observed = _health_cli_result(case, [], [], multiple=True)
+    observed = _health_cli_result(health_cli_files, [], ["--quiet"], multiple=True)
     # Assert
-    assert _missing_health_provider(observed)
+    assert (observed["exit"], f"CRITICAL\t{paths[1]}" in observed["stdout"]) == (1, True)
 
 
 @pytest.mark.parametrize("options", [[], ["--json"]])
@@ -321,7 +323,7 @@ print(json.dumps(result))
 
 
 @pytest.mark.parametrize("options", [[], ["--fix", "--yes"]])
-def test_health_cli_preflight_precedes_locked_database_access(health_cli_files, options):
+def test_health_cli_reports_a_locked_database(health_cli_files, options):
     # Arrange
     paths, _ = health_cli_files
     snapshots = {path: path.read_bytes() for path in paths}
@@ -329,7 +331,7 @@ def test_health_cli_preflight_precedes_locked_database_access(health_cli_files, 
     with closing(sqlite3.connect(paths[0])) as owner:
         owner.execute("BEGIN EXCLUSIVE")
         contention = _native_health_lock_probe(paths[0])
-        observed = _health_cli_result(health_cli_files, [], options, deadline=5, check_bytes=False)
+        observed = _health_cli_result(health_cli_files, [], options, deadline=40, check_bytes=False)
         rows = owner.execute("SELECT id FROM samples").fetchall()
         active = owner.in_transaction
     observed["bytes_unchanged"] = all(path.read_bytes() == content for path, content in snapshots.items())
@@ -338,4 +340,4 @@ def test_health_cli_preflight_precedes_locked_database_access(health_cli_files, 
     observed["bytes_verified_after_transaction_closed"] = True
     (paths[0].parent / "health-cli.json").write_text(json.dumps(observed, indent=2) + "\n")
     # Assert
-    assert _missing_health_provider(observed) and contention["exit"] == 0 and contention["blocked"] and active and rows == [(7,)]
+    assert observed["exit"] == 1 and "CRITICAL" in observed["stdout"] and "locked" in observed["stderr"] and observed["bytes_unchanged"] and contention["exit"] == 0 and contention["blocked"] and active and rows == [(7,)]
