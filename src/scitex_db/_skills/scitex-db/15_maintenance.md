@@ -112,13 +112,10 @@ What `loadability` means, for every table:
 - `arrays`: every array of `save_array` can be decompressed and decoded, and its
   content matches the hash that was stored with it.
 - `blobs`: every object of `save_blob` can be decoded. A pickle is decompressed
-  but not loaded, because loading a pickle runs code; a pickle that is damaged
-  inside is therefore not found.
+  only, because loading it runs code; damage inside a pickle is not found.
 
-The whole file is read, one stored value at a time, so a large file takes long.
-Each fault is an entry of `issues` with the table, the column, the number of
-values and the first one. A file with such a fault, or without an intact
-structure, has the status `CRITICAL`. `fix_issues=True` repairs no damage.
+The whole file is read, so a large file takes long. Each fault is an entry of
+`issues` and makes the status `CRITICAL`. `fix_issues=True` repairs no damage.
 
 `batch_health_check` returns the per-path reports unchanged and logs a summary.
 Reports without a `status`, such as missing-file early returns, count as
