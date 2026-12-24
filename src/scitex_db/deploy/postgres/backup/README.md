@@ -146,7 +146,7 @@ chain of WAL that must be whole. `scitex-pg-basebackup.timer` makes one a week.
 Install:
 
     cp -f basebackup-primary.sh ~/.scitex/pg/bin/
-    cp -f basebackup.env.nas-03.example ~/.scitex/pg/basebackup.env   # edit
+    cp -f basebackup.env.example ~/.scitex/pg/basebackup.env   # edit
     cp -f scitex-pg-basebackup.{service,timer} ~/.config/systemd/user/
     systemctl --user daemon-reload
     systemctl --user start scitex-pg-basebackup.service    # one run by hand first
