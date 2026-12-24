@@ -86,3 +86,17 @@ def test_matching_input_keeps_native_readonly_refusal(tmp_path, method):
         observed_schema = _schema(db)
     # Assert
     assert (outcome, rows, observed_schema) == (("ValueError", None), [(1, 50, "seed")], schema)
+
+
+@pytest.mark.parametrize("method", ["insert_many", "replace_many"])
+@pytest.mark.parametrize("predicate", ["scroe > 10", "score >"])
+def test_predicate_that_cannot_be_evaluated_raises_and_writes_nothing(tmp_path, method, predicate):
+    # Arrange
+    path = tmp_path / "typo.db"
+    _seed(path)
+    # Act
+    with SQLite3(str(path)) as db:
+        outcome = _call(db, method, predicate)
+        rows = db.conn.execute("SELECT * FROM records").fetchall()
+    # Assert
+    assert (outcome, rows) == (("ValueError", None), [(1, 50, "seed")])

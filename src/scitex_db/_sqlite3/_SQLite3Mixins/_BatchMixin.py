@@ -24,6 +24,7 @@ Prerequisites:
     * Foreign key constraints must be enabled if using inherit_foreign
 """
 
+from numbers import Integral
 from typing import Any as _Any
 from typing import Dict, List, Optional
 from ..._BaseMixins._BaseBatchMixin import _BaseBatchMixin
@@ -32,6 +33,13 @@ import sqlite3
 import scitex_logging as slogging
 
 log = slogging.getLogger(__name__)
+
+
+def _validate_batch_size(batch_size):
+    if not isinstance(batch_size, Integral) or isinstance(batch_size, bool):
+        raise ValueError("batch_size must be a positive integer")
+    if batch_size <= 0:
+        raise ValueError("Batch size must be positive")
 
 
 class _BatchMixin:
@@ -65,6 +73,8 @@ class _BatchMixin:
                     if col in table_columns and col.isidentifier()
                 ]
             else:
+                if isinstance(rows, list) and not rows and table_columns:
+                    return
                 valid_columns = [
                     col
                     for col in rows[0].keys()
@@ -118,14 +128,12 @@ class _BatchMixin:
             if where:
                 filtered_rows = []
                 for row in rows:
-                    try:
-                        test_query = f"SELECT 1 FROM (SELECT {','.join('? as ' + k for k in row.keys())}) WHERE {where}"
-                        values = tuple(row.values())
-                        result = self.execute(test_query, values).fetchone()
-                        if result:
-                            filtered_rows.append(row)
-                    except Exception as e:
-                        log.warning(f"Where clause evaluation failed for row: {e}")
+                    # A predicate that cannot be evaluated raises: skipping
+                    # the row would lose data with only a log line.
+                    test_query = f"SELECT 1 FROM (SELECT {','.join('? as ' + k for k in row.keys())}) WHERE {where}"
+                    values = tuple(row.values())
+                    if self.execute(test_query, values).fetchone():
+                        filtered_rows.append(row)
                 rows = filtered_rows
                 if not rows:
                     return
@@ -168,6 +176,7 @@ class _BatchMixin:
         where: Optional[str] = None,
         columns: Optional[List[str]] = None,
     ) -> None:
+        _validate_batch_size(batch_size)
         with self.transaction():
             self._run_many(
                 sql_command="UPDATE",
@@ -190,10 +199,11 @@ class _BatchMixin:
         """Filter supplied rows with ``where`` before writing selected rows.
 
         The predicate uses each input dictionary, not existing table rows.
-        Evaluation errors currently log and exclude that row; this known
-        limitation is not fail-fast validation. Transaction entry may commit
-        already pending connection work, even if no input rows are selected.
+        A predicate that cannot be evaluated for a row raises ``ValueError``
+        and writes nothing. Transaction entry may commit already pending
+        connection work, even if no input rows are selected.
         """
+        _validate_batch_size(batch_size)
         with self.transaction():
             self._run_many(
                 sql_command="INSERT",
@@ -215,10 +225,11 @@ class _BatchMixin:
         """Filter supplied rows with ``where`` before writing selected rows.
 
         The predicate uses each input dictionary, not existing table rows.
-        Evaluation errors currently log and exclude that row; this known
-        limitation is not fail-fast validation. Transaction entry may commit
-        already pending connection work, even if no input rows are selected.
+        A predicate that cannot be evaluated for a row raises ``ValueError``
+        and writes nothing. Transaction entry may commit already pending
+        connection work, even if no input rows are selected.
         """
+        _validate_batch_size(batch_size)
         with self.transaction():
             self._run_many(
                 sql_command="REPLACE",
