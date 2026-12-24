@@ -132,3 +132,14 @@ record lands in `~/.scitex/pg/logs/alerts.log`.
 - nas-03 → nas-02 ssh as `id_mesh` (authorized 2026-08-27; the alias without
   `-i` selects a different identity and is DENIED — hence the explicit key).
 - sudo on nas-03 (the archive dir is uid-70-owned, mode 700).
+
+### How long copies stay on the second machine (`SCITEX_PG_OFFSITE_KEEP_DAYS`)
+
+Unset, they stay for ever. With `SCITEX_PG_OFFSITE_KEEP_DAYS=89` a run removes there what this
+instance wrote more than 89 days ago, by the time in the file's name, and only after this run's own
+dumps are confirmed over there. Look first; this changes nothing:
+
+    SCITEX_PG_OFFSITE_KEEP_DAYS=89 dump-primary.sh --offsite-dry-run
+
+`scitex-pg-dump@.service` sets `UMask=0077`: a dump holds user data and the globals file password
+hashes, and `rsync -a` carries the mode to the second machine.
