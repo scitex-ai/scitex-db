@@ -1,0 +1,22 @@
+[Unit]
+Description=Nightly logical dumps of PostgreSQL instance %i
+
+[Timer]
+# NO DEFAULT SCHEDULE, ON PURPOSE. Each instance states its own time in a
+# drop-in, because the right time depends on what consumes the dump (e.g. a
+# snapshot job that must find a fresh dump) and on not colliding with the
+# other instances' pushes to the same offsite host:
+#
+#   ~/.config/systemd/user/scitex-pg-dump@NAME.timer.d/schedule.conf
+#     [Timer]
+#     OnCalendar=*-*-* HH:MM:00 UTC
+#
+# State the timezone in OnCalendar (see scitex-pg-dump.timer for the incident
+# a bare time caused). Without a drop-in systemd refuses the timer ("lacks
+# value setting"), so a forgotten schedule fails loudly at enable time
+# instead of silently running at a time nobody chose.
+Persistent=true
+Unit=scitex-pg-dump@%i.service
+
+[Install]
+WantedBy=timers.target

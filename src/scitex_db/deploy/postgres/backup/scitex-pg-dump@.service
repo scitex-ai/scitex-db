@@ -1,0 +1,33 @@
+[Unit]
+Description=Nightly logical dumps of PostgreSQL instance %i, pushed offsite and verified there by name+size
+Documentation=https://github.com/scitex-ai/scitex-db
+After=network-online.target
+Wants=network-online.target
+OnFailure=scitex-pg-backup-alert@%n.service
+
+# ONE SCRIPT, MANY CLUSTERS. The same dump-primary.sh runs for every
+# instance; everything that differs between clusters lives in the instance's
+# env file, never in this unit:
+#
+#   %h/.scitex/pg/dump-%i.env   SCITEX_PG_EXEC (e.g. a `docker exec` into the
+#                               cluster's container), SCITEX_PG_DUMP_USER,
+#                               SCITEX_PG_PORT, SCITEX_PG_DUMP_DBS, and a
+#                               DUMP_DIR and OFFSITE_DUMP_PATH of its own
+#   %h/.scitex/pg/logs/dump-%i.log
+#
+# Each instance MUST have its own SCITEX_PG_DUMP_DIR: the script prunes and
+# pushes the whole directory, so two instances sharing one would prune and
+# ship each other's artifacts.
+#
+# scitex-pg-dump.service (no @) stays the fleet primary's unit; this template
+# adds clusters without touching it.
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.scitex/pg/dump-%i.env
+ExecStart=/usr/bin/timeout 900 %h/.scitex/pg/bin/dump-primary.sh
+StandardOutput=append:%h/.scitex/pg/logs/dump-%i.log
+StandardError=append:%h/.scitex/pg/logs/dump-%i.log
+
+[Install]
+WantedBy=default.target

@@ -67,6 +67,66 @@ unreadable dir and an empty dir both read as 0, so the script distinguishes
 them explicitly (that exact confusion produced a false "files: 0" reading
 during the survey that led to this file).
 
+## Dumping more clusters: `scitex-pg-dump@NAME`
+
+`dump-primary.sh` is not tied to the fleet primary: everything it touches is
+declared in its env file. `SCITEX_PG_EXEC` is the prefix that puts the client
+next to the server, so a cluster in a container is dumped with the same script
+by setting it to `docker exec -u <postgres uid> <container>`, plus
+`SCITEX_PG_DUMP_USER`, `SCITEX_PG_DUMP_HOST` and `SCITEX_PG_PORT` as the
+cluster sees them from inside. The client then has the server's own major
+version, and no password crosses the command line when the container's
+`pg_hba.conf` trusts its loopback (the official image's default).
+
+The template pair runs one more cluster without touching the primary's units:
+
+| File | Per instance |
+|---|---|
+| `scitex-pg-dump@.service` | env `~/.scitex/pg/dump-NAME.env`, log `~/.scitex/pg/logs/dump-NAME.log`, same script, same 900 s bound, same `OnFailure=` alert |
+| `scitex-pg-dump@.timer` | **no default schedule**: a drop-in `scitex-pg-dump@NAME.timer.d/schedule.conf` states `OnCalendar=` (in UTC). Without it systemd refuses the timer. |
+
+Each instance needs its own `SCITEX_PG_DUMP_DIR` and
+`SCITEX_PG_OFFSITE_DUMP_PATH`: the script prunes and pushes its whole dump
+directory.
+
+    cp -f scitex-pg-dump@.service scitex-pg-dump@.timer ~/.config/systemd/user/
+    install -m 600 /dev/stdin ~/.scitex/pg/dump-NAME.env <<'EOF'   # values quoted, as in dump.env
+    ...
+    EOF
+    mkdir -p ~/.config/systemd/user/scitex-pg-dump@NAME.timer.d
+    printf '[Timer]\nOnCalendar=*-*-* HH:MM:00 UTC\n' \
+      > ~/.config/systemd/user/scitex-pg-dump@NAME.timer.d/schedule.conf
+    systemctl --user daemon-reload
+    systemctl --user start scitex-pg-dump@NAME.service      # first run by hand
+    tail ~/.scitex/pg/logs/dump-NAME.log                     # CONFIRMED offsite: ... per database
+    systemctl --user enable --now scitex-pg-dump@NAME.timer
+
+### Readability gate and checksums (`SCITEX_PG_DUMP_VERIFY=1`)
+
+A dump that exists and is non-empty can still be cut short. With
+`SCITEX_PG_DUMP_VERIFY=1` each dump must be listable by `pg_restore --list`
+(read on stdin through `SCITEX_PG_EXEC`, so a `docker exec` prefix needs `-i`)
+and at least `SCITEX_PG_DUMP_MIN_BYTES` long; otherwise it is removed and the
+run fails, so an unreadable file is never shipped and counted as a backup.
+Every dump gets a `NAME.dump.sha256` beside it (relative name), shipped with
+it, so a restore anywhere can run `sha256sum -c NAME.dump.sha256`.
+
+### Instance `clew-store` (the Hub's per-project Clew store)
+
+The Clew store is its own cluster (`scitex-hub-prod-clew_store-1`): tenant
+namespaces, RLS policies and tenant logins are not in the hub dump. Use
+`dump.env.clew-store.nas-03.example` (own dump dir and offsite path, verify on)
+with a schedule drop-in, e.g. `OnCalendar=*-*-* 04:50,16:50:00 UTC`, five
+minutes after the hub instance. Its globals file is what rebuilds the roles.
+
+The alert wiring is checked without side effects by starting an instance that
+has no env file: systemd fails it before the script runs, and the `OnFailure=`
+record lands in `~/.scitex/pg/logs/alerts.log`.
+
+    systemctl --user start scitex-pg-dump@NAME-failtest.service   # fails on purpose
+    tail -3 ~/.scitex/pg/logs/alerts.log
+    systemctl --user reset-failed scitex-pg-dump@NAME-failtest.service
+
 ## Trust prerequisites, stated rather than assumed
 
 - nas-03 → nas-02 ssh as `id_mesh` (authorized 2026-08-27; the alias without

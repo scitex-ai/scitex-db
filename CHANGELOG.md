@@ -7,6 +7,34 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-24
+
+**Behaviour change:** a `where` that cannot be evaluated in SQLite
+`insert_many`/`replace_many` now raises `ValueError`. Code that relied on such
+rows being skipped has to correct the filter or catch the error.
+
+### Added
+
+- `deploy/postgres/backup/scitex-pg-dump@.{service,timer}`: template units that
+  run the nightly dump lane (`dump-primary.sh`, same 900 s bound, same
+  `OnFailure=` alert) for any further cluster, e.g. one inside a container via
+  `SCITEX_PG_EXEC="docker exec ..."`. Env `~/.scitex/pg/dump-NAME.env`, log
+  `dump-NAME.log`; the timer has no default schedule and is refused by systemd
+  until a `schedule.conf` drop-in states one.
+
+### Fixed
+
+- SQLite `insert_many`/`replace_many`: a `where` that cannot be evaluated for a
+  row (misspelled column, missing field, syntax error) raises `ValueError` and
+  writes nothing. Before, those rows were skipped with only a log warning, so
+  data could be lost while the call returned normally.
+- SQLite `insert_many`/`replace_many`/`update_many`: an empty list returns
+  cleanly instead of raising `IndexError` (#160).
+- The same three methods check `batch_size` before entering a transaction, so a
+  bad size no longer commits the caller's pending writes (#161).
+- `SQLite3.backup(progress=...)` is annotated as it is called, with two integers
+  (#146).
+
 ## [0.2.4] — 2026-12-03
 
 Re-release. `v0.2.2` and `v0.2.3` were tagged but never reached PyPI: their
