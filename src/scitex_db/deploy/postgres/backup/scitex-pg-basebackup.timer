@@ -1,9 +1,11 @@
 [Unit]
-Description=Weekly full copy of the primary, Saturdays 20:15 UTC (Sundays 05:15 JST)
+Description=Weekly full copy of the primary, Saturdays 19:45 UTC (Sundays 04:45 JST)
 
 [Timer]
+# Before the weekly restore test (Sundays 05:30 JST). A copy gets its final name
+# only after its SHA-256 is confirmed, so a reader never meets a half one.
 # The time zone is written out: without it the scheduler uses the host's own.
-OnCalendar=Sat *-*-* 20:15:00 UTC
+OnCalendar=Sat *-*-* 19:45:00 UTC
 Persistent=true
 RandomizedDelaySec=300
 
