@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-24
+
+**Behaviour change:** a `where` that cannot be evaluated in SQLite
+`insert_many`/`replace_many` now raises `ValueError`. Code that relied on such
+rows being skipped has to correct the filter or catch the error.
+
 ### Added
 
 - `deploy/postgres/backup/scitex-pg-dump@.{service,timer}`: template units that
