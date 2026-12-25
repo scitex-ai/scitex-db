@@ -43,7 +43,7 @@ readonly EX_OK=0
 readonly EX_UNAVAILABLE=69
 readonly EX_CONFIG=78
 
-readonly DATADIR="${1:-/home/ywatanabe/.scitex/pg/18/main}"
+readonly DATADIR="${1:-$HOME/.scitex/pg/18/main}"
 
 # Directories PostgreSQL 18 requires to exist but leaves empty in steady state.
 # Measured from a healthy datadir -- see header.
@@ -159,7 +159,7 @@ if (( ${#created[@]} > 0 )) || [[ -n "${repaired_mode:-}" ]]; then
   printf '%s' "$detail" >&2
   log "  raising this as an alert: the repair succeeded, the RESTORE PATH did not"
 
-  ALERTER=/home/ywatanabe/.scitex/pg/alert_card_store.sh
+  ALERTER=$HOME/.scitex/pg/alert_card_store.sh
   if [[ -x "$ALERTER" ]]; then
     # Non-fatal by design: the datadir IS startable now, and refusing to start
     # postgres because we could not raise a card would turn a repaired store

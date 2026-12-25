@@ -19,6 +19,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `replica/preflight_datadir.sh` looks for its default data folder and alert script below `$HOME`.
 - The example settings below `deploy/postgres/` are now `env.example`, `backup/dump.env.example`,
   `backup/dump.env.tenant-store.example`, `backup/wal-sync.env.example` and `replica/replica.env.example`.
 - `scitex-logging` 0.2.3 or newer is required, for its plain console.
