@@ -30,6 +30,27 @@ versions follow [Semantic Versioning](https://semver.org/).
   With several rows, a `where` that does not depend on the row (`"1=1"`, `"active = 1"`) is refused
   for the same reason; rows with different keys are refused as in `insert_many()`. The value of
   each `?` is the row's value of the column in front of it, also without spaces (`"id=?"`).
+- `SQLite3.transaction()` undoes everything written in the block when the block fails. Before,
+  `executemany()`, `save_blob()` and `autocommit=True` committed in the middle, so earlier rows and
+  earlier batches of `insert_many()` stayed. A batch, table or array write inside `transaction()`
+  waited for ever on a lock the block already held; it now joins the transaction. An inner failure
+  that the caller handles undoes the inner write only.
+- numpy scalars are stored as numbers or text. Before, `np.int64(3)` and `np.float32(0.5)` were
+  stored as raw bytes, and `WHERE id = 3` did not find the row. Rows written before keep their
+  bytes. Named parameters (a `dict`) are converted too.
+- `SQLite3.save_array()` honours `where` and every id in `ids`. Before, `where` was ignored and a
+  new row was inserted, only the first id was updated, and an id without a row reported success.
+  A selection without a row now raises `ValueError`. `save_arrays()` takes `where` too.
+- Object, masked and structured arrays: `save_blob()` keeps their values and mask; `save_array()`
+  refuses them with `ValueError`. Before, object arrays were stored as memory addresses and could
+  not be read back, and a mask was dropped.
+- `SQLite3.load_array()` returns rows in the order of a list of `ids`, and raises `ValueError` when an
+  integer column has NULL rows. Before, the rows came in table order and NULL became
+  -9223372036854775808. Tables without an `id` column still load.
+- `SQLite3.load_blob(key=..., where=...)` puts the condition in brackets. Before, an `OR` in `where`
+  could return the blob of another key.
+- `SQLite3.get_rows(columns=...)` raises `sqlite3.OperationalError` for a column the table does not
+  have. Before, the column came back filled with its own name.
 - `scitex-db inspect-db` names the problem in one line when a table does not exist or the file is no
   SQLite database. Before, it printed a traceback.
 

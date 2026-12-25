@@ -11,6 +11,7 @@ __DIR__ = os.path.dirname(__FILE__)
 
 from ast import literal_eval
 import hashlib
+from numbers import Integral
 import zlib
 from typing import Any
 from typing import Any as _Any
@@ -22,8 +23,48 @@ import scitex_logging as slogging
 logger = slogging.getLogger(__name__)
 
 
+def _check_storable(column, array) -> None:
+    """Refuse arrays whose raw bytes do not hold their values."""
+    if not isinstance(array, np.ndarray):
+        raise ValueError(f"{column} must be a NumPy array")
+    if isinstance(array, np.ma.MaskedArray):
+        raise ValueError(
+            f"{column} is a masked array and its mask would be lost; "
+            "save array.filled(...) or use save_blob"
+        )
+    if array.dtype.hasobject or array.dtype.names is not None:
+        raise ValueError(
+            f"{column} has dtype {array.dtype}, which raw bytes cannot hold; "
+            "use save_blob"
+        )
+
+
 class _ArrayMixin:
     """Array data handling functionality"""
+
+    def _rows_to_update(self, table_name, ids, where):
+        """Return the WHERE clauses and parameters that select existing rows."""
+        if ids is None:
+            count = self.execute(
+                f"SELECT COUNT(*) FROM {table_name} WHERE {where}"
+            ).fetchone()[0]
+            if not count:
+                raise ValueError(f"No row of {table_name} matches where={where!r}")
+            return [(f"({where})", ())]
+        selected = [ids] if isinstance(ids, Integral) else list(ids)
+        if not selected:
+            raise ValueError("ids is empty; pass None to insert a new row")
+        missing = [
+            i
+            for i in selected
+            if self.execute(
+                f"SELECT 1 FROM {table_name} WHERE id = ?", (i,)
+            ).fetchone()
+            is None
+        ]
+        if missing:
+            raise ValueError(f"{table_name} has no row with id {missing}")
+        return [("id = ?", (i,)) for i in selected]
 
     def verify_array_hash(
         self,
@@ -76,8 +117,11 @@ class _ArrayMixin:
         compress: Optional[bool] = None,
         compress_level: int = 6,
         verbose: bool = True,
+        where: Optional[str] = None,
     ) -> None:
         """Save multiple arrays to multiple columns in one operation.
+
+        Object, masked and structured arrays raise ``ValueError``.
 
         Parameters
         ----------
@@ -86,7 +130,8 @@ class _ArrayMixin:
         data : dict
             Dictionary mapping column names to numpy arrays
         ids : int, list of int, optional
-            Row ID(s) to update. If None, inserts new row
+            Row ID(s) to update; every row gets the arrays. An id without a
+            row raises ``ValueError``. If None, inserts new row
         additional_columns : dict, optional
             Additional non-array columns to save
         compress : bool, optional
@@ -95,9 +140,18 @@ class _ArrayMixin:
             Compression level (1-9)
         verbose : bool, default True
             Whether to print status messages
+        where : str, optional
+            Condition that selects the rows to update (ignored if ids
+            provided). ``ValueError`` if no row matches
         """
         self.ensure_connection()
         with self.lock:
+            for column, arr in data.items():
+                _check_storable(column, arr)
+            targets = None
+            if ids is not None or where:
+                targets = self._rows_to_update(table_name, ids, where)
+
             if compress is None:
                 compress = getattr(self, "compress_by_default", False)
 
@@ -116,9 +170,6 @@ class _ArrayMixin:
             all_values = []
 
             for column, arr in data.items():
-                if not isinstance(arr, np.ndarray):
-                    raise ValueError(f"{column} must be a NumPy array")
-
                 # Calculate hash from original array data
                 array_hash = hashlib.sha256(arr.tobytes()).hexdigest()[:16]
 
@@ -153,16 +204,19 @@ class _ArrayMixin:
                 all_values = list(additional_columns.values()) + all_values
 
             # Single insert/update
-            if ids is not None:
+            if targets is not None:
                 update_cols = [f"{col}=?" for col in all_columns]
-                query = f"UPDATE {table_name} SET {','.join(update_cols)} WHERE id=?"
-                all_values.append(ids if isinstance(ids, int) else ids[0])
+                for condition, parameters in targets:
+                    self.execute(
+                        f"UPDATE {table_name} SET {','.join(update_cols)} "
+                        f"WHERE {condition}",
+                        (*all_values, *parameters),
+                    )
             else:
                 placeholders = ",".join(["?" for _ in all_columns])
                 columns_str = ",".join(all_columns)
                 query = f"INSERT INTO {table_name} ({columns_str}) VALUES ({placeholders})"
-
-            self.execute(query, tuple(all_values))
+                self.execute(query, tuple(all_values))
 
             if verbose:
                 logger.info(
@@ -194,9 +248,11 @@ class _ArrayMixin:
         column : str, default "data"
             Column name for the array
         ids : int, list of int, optional
-            Row ID(s) to update. If None, inserts new row
+            Row ID(s) to update; every row gets the array. An id without a
+            row raises ``ValueError``. If None, inserts new row
         where : str, optional
-            WHERE clause for update (ignored if ids provided)
+            WHERE clause for update (ignored if ids provided). ``ValueError``
+            if no row matches
         additional_columns : dict, optional
             Additional non-array columns to save
         batch_size : int, default 1000
@@ -209,12 +265,6 @@ class _ArrayMixin:
             Whether to print status messages
         """
 
-        # Note: save_arrays doesn't support 'where' parameter
-        # If where is provided but ids is not, we should handle it differently
-        if where and not ids:
-            # TODO: Implement WHERE clause support in save_arrays
-            pass
-
         self.save_arrays(
             table_name=table_name,
             data={column: data},
@@ -223,6 +273,7 @@ class _ArrayMixin:
             compress=compress,
             compress_level=compress_level,
             verbose=verbose,
+            where=where,
         )
 
     def load_arrays(
@@ -243,7 +294,7 @@ class _ArrayMixin:
         columns : list of str or "all", default "all"
             Column names to load, default "all"
         ids : int, list of int, or "all", default "all"
-            Row IDs to load. "all" loads all rows
+            Row IDs to load. "all" loads all rows. A list also sets the order
         where : str, optional
             WHERE clause to filter rows
         batch_size : int, default 128
@@ -254,15 +305,20 @@ class _ArrayMixin:
         Returns
         -------
         dict
-            Dictionary mapping column names to stacked arrays
+            Dictionary mapping column names to stacked arrays. A NULL row of a
+            floating or complex column becomes NaN.
+
+        Raises
+        ------
+        ValueError
+            A column of another dtype has NULL rows beside arrays; no value
+            of that dtype can mark them.
         """
         self.ensure_connection()
         self._check_context_manager()
 
+        all_table_columns = self.get_table_schema(table_name)["name"].tolist()
         if columns == "all":
-            all_table_columns = self.get_table_schema(table_name)[
-                "name"
-            ].tolist()
             array_columns = []
             for col in all_table_columns:
                 if (
@@ -275,17 +331,12 @@ class _ArrayMixin:
         else:
             array_columns = columns if isinstance(columns, list) else [columns]
 
-        query_columns = ["id"]
+        # Tables without an id column, and older ones without the flag, load too.
+        query_columns = ["id"] if "id" in all_table_columns else []
         for col in array_columns:
-            query_columns.extend(
-                [
-                    col,
-                    f"{col}_dtype",
-                    f"{col}_shape",
-                    f"{col}_is_compressed",
-                    f"{col}_hash",
-                ]
-            )
+            query_columns.extend([col, f"{col}_dtype", f"{col}_shape"])
+            if f"{col}_is_compressed" in all_table_columns:
+                query_columns.append(f"{col}_is_compressed")
 
         df = self.get_rows(
             table_name=table_name,
@@ -294,6 +345,9 @@ class _ArrayMixin:
             where=where,
             return_as="dataframe",
         )
+        if not isinstance(ids, (str, Integral)):
+            position = {row_id: i for i, row_id in reversed(list(enumerate(ids)))}
+            df = df.iloc[np.argsort(df["id"].map(position).to_numpy(), kind="stable")]
 
         result = {}
         for array_col in array_columns:
@@ -315,6 +369,18 @@ class _ArrayMixin:
             if valid_arrays:
                 ref_shape = valid_arrays[0].shape
                 ref_dtype = valid_arrays[0].dtype
+                null_rows = df[array_col].isna().to_numpy()
+                if null_rows.any() and not np.issubdtype(ref_dtype, np.inexact):
+                    where_null = (
+                        df["id"][null_rows].tolist()
+                        if "id" in df
+                        else np.flatnonzero(null_rows).tolist()
+                    )
+                    raise ValueError(
+                        f"{table_name}.{array_col} is NULL in rows {where_null} "
+                        f"and dtype {ref_dtype} has no missing value; select the "
+                        f"other rows, e.g. where='{array_col} IS NOT NULL'"
+                    )
 
                 for _, row in df.iterrows():
                     blob = row[array_col]

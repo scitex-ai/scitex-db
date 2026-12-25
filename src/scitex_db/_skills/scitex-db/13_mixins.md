@@ -103,13 +103,15 @@ log warning.
 
 All three public batch methods enter `transaction()` before `_run_many`.
 `_TransactionMixin.begin` commits an already pending connection transaction
-before issuing BEGIN. Thus even a no-match batch can commit earlier caller
-writes, which a subsequent rollback cannot undo. The wrapper commits on normal
-exit and rolls back its active transaction on `Exception`; this does not give
-nested savepoint semantics or a pending-work preservation guarantee. Source
-owners: SQLite `_BatchMixin._run_many` and `_TransactionMixin.begin/transaction`.
-The existing class transaction and context-exit tests below cover their stated
-cases; they do not qualify every batch failure or nested transaction scenario.
+before issuing BEGIN. Thus even a no-match batch can commit earlier implicit
+caller writes, which a subsequent rollback cannot undo.
+
+Writes inside `with db.transaction():` belong to the block: nothing is committed
+before it ends, and a failure undoes all of them, batches included. A batch,
+table or nested `transaction()` inside it is a savepoint, so an inner failure
+that the caller handles undoes the inner writes only. `executescript()` is the
+exception: Python's sqlite3 commits before it runs a script. Tests:
+`tests/scitex_db/_sqlite3/test__SQLite3_values_and_transactions.py`.
 
 ## SQLite batch-size preconditions
 

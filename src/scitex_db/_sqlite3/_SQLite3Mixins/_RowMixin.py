@@ -23,6 +23,15 @@ import pandas as pd
 from ..._BaseMixins._BaseRowMixin import _BaseRowMixin
 
 
+def _quote_column(name) -> str:
+    """Quote a column so that a name the table lacks is an error.
+
+    SQLite reads an unknown name in double quotes as a text literal, which
+    fills the column with its own name. Backticks have no such fallback.
+    """
+    return "`" + str(name).replace("`", "``") + "`"
+
+
 class _RowMixin:
     """Row operations functionality"""
 
@@ -54,9 +63,9 @@ class _RowMixin:
         if columns is None:
             columns_str = "*"
         elif isinstance(columns, str):
-            columns_str = f'"{columns}"'
+            columns_str = _quote_column(columns)
         else:
-            columns_str = ", ".join(f'"{col}"' for col in columns)
+            columns_str = ", ".join(_quote_column(col) for col in columns)
 
         # Handle ids parameter
         if ids != "all":
