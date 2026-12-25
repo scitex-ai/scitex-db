@@ -343,31 +343,36 @@ def test_health_cli_reports_a_locked_database(health_cli_files, options):
     assert observed["exit"] == 1 and "CRITICAL" in observed["stdout"] and "locked" in observed["stderr"] and observed["bytes_unchanged"] and contention["exit"] == 0 and contention["blocked"] and active and rows == [(7,)]
 
 
-@pytest.mark.parametrize(
-    "content, options, reason",
-    [
-        (None, ["--tables", "absent"], "no such table: absent"),
-        (b"this is not a database" * 100, [], "file is not a database"),
-    ],
-)
-def test_inspect_names_the_problem_without_a_traceback(
-    tmp_path, content, options, reason
-):
-    # Arrange
-    database = tmp_path / "fixture.db"
-    if content is None:
-        with closing(sqlite3.connect(database)) as connection:
-            connection.execute("CREATE TABLE present(value INTEGER)")
-    else:
-        database.write_bytes(content)
-    # Act
-    result = subprocess.run(
+def _run_inspect_db(database, *options):
+    return subprocess.run(
         [sys.executable, "-m", "scitex_db", "inspect-db", str(database), *options],
         capture_output=True,
         text=True,
     )
+
+
+def test_inspect_names_an_absent_table_without_a_traceback(tmp_path):
+    # Arrange
+    database = tmp_path / "fixture.db"
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("CREATE TABLE present(value INTEGER)")
+    # Act
+    result = _run_inspect_db(database, "--tables", "absent")
     # Assert
     assert (result.returncode, result.stderr) == (
         1,
-        f"Error: Cannot inspect {database}: {reason}\n",
+        f"Error: Cannot inspect {database}: no such table: absent\n",
+    )
+
+
+def test_inspect_refuses_another_file_type_without_a_traceback(tmp_path):
+    # Arrange
+    database = tmp_path / "fixture.db"
+    database.write_bytes(b"this is not a database" * 100)
+    # Act
+    result = _run_inspect_db(database)
+    # Assert
+    assert (result.returncode, result.stderr) == (
+        1,
+        f"Error: Cannot inspect {database}: file is not a database\n",
     )
