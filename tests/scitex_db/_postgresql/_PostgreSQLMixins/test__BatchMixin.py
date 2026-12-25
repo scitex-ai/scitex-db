@@ -11,6 +11,7 @@ database, no mocks (STX-NM* / TQ001/TQ002/TQ003/TQ007 clean).
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -79,6 +80,18 @@ def test_prepare_batch_parameters_returns_tuple_per_record():
     params = mixin._prepare_batch_parameters(records)
     # Assert
     assert params == [(1, 2), (3, 4), (5, 6)]
+
+
+@pytest.mark.parametrize("value", [np.int64(3), np.int32(7), np.float32(0.5)])
+def test_numpy_number_is_adapted_like_its_python_value(value):
+    # Arrange
+    mixin = _BatchMixin()
+    adapt = psycopg2.extensions.adapt
+    # Act
+    params = mixin._prepare_batch_parameters([{"v": value}])
+    quoted = adapt(params[0][0]).getquoted()
+    # Assert
+    assert quoted == adapt(value.item()).getquoted()
 
 
 def test_prepare_batch_parameters_orders_values_by_first_record_keys():

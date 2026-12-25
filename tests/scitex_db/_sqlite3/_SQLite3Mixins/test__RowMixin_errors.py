@@ -66,3 +66,15 @@ def test_get_rows_preserves_successful_result_formats(row_db, return_as, expecte
     normalized = result.to_dict("records") if hasattr(result, "to_dict") else result
     # Assert
     assert (type(result).__name__, normalized) == expected
+
+
+@pytest.mark.parametrize("other", [None, 1.5])
+def test_get_rows_preserves_large_integers(tmp_path, other):
+    # Arrange
+    with SQLite3(str(tmp_path / "numbers.db")) as db:
+        db.execute("CREATE TABLE t(n INTEGER)")
+        db.executemany("INSERT INTO t VALUES (?)", [(9007199254740993,), (other,)])
+        # Act
+        frame = db.get_rows("t", order_by="rowid")
+    # Assert
+    assert frame["n"].tolist() == [9007199254740993, other]

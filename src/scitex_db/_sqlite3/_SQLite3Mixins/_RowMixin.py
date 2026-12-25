@@ -18,9 +18,7 @@ THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_SQLite3Mixins/_RowM
 import sqlite3
 from typing import List, Optional
 
-import pandas as pd
-
-from ..._BaseMixins._BaseRowMixin import _BaseRowMixin
+from ..._BaseMixins._BaseRowMixin import _rows_frame
 
 
 def _quote_column(name) -> str:
@@ -108,7 +106,7 @@ class _RowMixin:
             elif return_as == "dict":
                 return [dict(zip(column_names, row)) for row in data]
             else:
-                return pd.DataFrame(data, columns=column_names)
+                return _rows_frame(data, column_names)
 
         except sqlite3.Error:
             # Keep the original subclass, arguments and SQLite error metadata.
