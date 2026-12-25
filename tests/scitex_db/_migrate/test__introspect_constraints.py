@@ -26,7 +26,7 @@ def report(tmp_path):
         connection.close()
         return preflight(path, PLAN, **options)
 
-    return run
+    yield run
 
 
 @pytest.mark.parametrize(
