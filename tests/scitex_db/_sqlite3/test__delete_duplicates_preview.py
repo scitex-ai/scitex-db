@@ -159,3 +159,14 @@ def test_default_columns_preview_of_a_quoted_name_reports_no_unchecked_counts(tm
     actual = delete_sqlite3_duplicates(target, '"rec"')
     # Assert
     assert actual == (None, None)
+
+
+def test_not_duplicates_error_is_importable_from_the_package():
+    # Arrange
+    import scitex_db
+    from scitex_db._sqlite3 import _delete_duplicates
+
+    # Act
+    public = scitex_db.NotDuplicatesError
+    # Assert
+    assert public is _delete_duplicates.NotDuplicatesError

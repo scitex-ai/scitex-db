@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-25
+
+### Added
+
+- `scitex_db.NotDuplicatesError`, the error `delete_sqlite3_duplicates()` raises, can be imported
+  from the package.
+
 ### Fixed
 
 - `delete_sqlite3_duplicates()` with the default `columns="all"` no longer deletes rows that are
