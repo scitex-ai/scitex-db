@@ -6,7 +6,7 @@ Wants=network-online.target
 
 # WHY APPTAINER HERE AND DOCKER ON THE PRIMARY. Same intent, two runtimes, and
 # the split is deliberate rather than accidental: the compute hosts run rootless
-# without a docker daemon, the NAS has docker. The mechanism is therefore a
+# without a docker daemon, the primary has docker. The mechanism is therefore a
 # PARAMETER of the deployment, not a property of the database — which is why
 # this unit and the primary's compose declare the same server two ways.
 #

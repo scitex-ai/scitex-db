@@ -8,7 +8,7 @@ OnFailure=scitex-pg-backup-alert@%n.service
 [Service]
 Type=oneshot
 # Self-bounding: rsync of small immutable files. 300s covers a slow link
-# without ever hanging forever (pattern from compute-04's proven lane).
+# without ever hanging forever (pattern from db-replica-4's proven lane).
 EnvironmentFile=%h/.scitex/pg/wal-sync.env
 ExecStart=/usr/bin/timeout 300 %h/.scitex/pg/bin/wal-sync-primary.sh
 StandardOutput=append:%h/.scitex/pg/logs/wal-sync.log

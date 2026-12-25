@@ -20,13 +20,13 @@
 #
 # THE REQUIRED SET IS MEASURED, NOT RECALLED
 #   REQUIRED_EMPTY_DIRS below was enumerated from a live, healthy PG18 datadir
-#   (scitex-compute-02, 2026-08-19) by listing every directory with zero
+#   (db-replica-2, 2026-08-19) by listing every directory with zero
 #   entries. The by-hand repair applied during the incident created 12 of them
 #   and MISSED three -- pg_dynshmem, pg_wal/archive_status, pg_wal/summaries --
 #   which is exactly the failure mode this script removes.
 #
 # CONTRACT
-#   argv[1]  datadir (default: /home/ywatanabe/.scitex/pg/18/main)
+#   argv[1]  datadir (default: see DATADIR below)
 #   exit 0   datadir verified startable (repaired first, if it needed it)
 #   exit 69  datadir absent or not a directory        (EX_UNAVAILABLE)
 #   exit 78  datadir present but unrepairable         (EX_CONFIG)
@@ -84,7 +84,7 @@ die() {
   "datadir exists but is not a directory: $DATADIR"
 
 # It must be a PostgreSQL datadir, not merely a directory that exists. Adopted
-# from the inline gate found on ywata-note-win 2026-08-19 -- a good idea this
+# from the inline gate found on a laptop 2026-08-19 -- a good idea this
 # script was missing. Without it, an empty or wrong directory sails through
 # every check below (we would happily create 15 empty dirs inside it) and the
 # failure surfaces later as something far less obvious than "this is not a

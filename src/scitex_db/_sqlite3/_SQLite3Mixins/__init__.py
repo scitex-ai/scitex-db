@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-07-16 09:46:33 (ywatanabe)"
-# File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_sqlite3/_SQLite3Mixins/__init__.py
+# File: src/scitex_db/_sqlite3/_SQLite3Mixins/__init__.py
 # ----------------------------------------
 import os
 __FILE__ = __file__

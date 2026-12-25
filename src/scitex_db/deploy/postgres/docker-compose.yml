@@ -1,11 +1,11 @@
 # The fleet's PostgreSQL primary, declared.
 #
 # Captured 2026-08-27 from the container that was running UNDECLARED on
-# scitex-nas-03 (`docker inspect scitex-cards-pg18` showed empty labels — a
+# db-primary (`docker inspect scitex-cards-pg18` showed empty labels — a
 # hand-typed `docker run`, reproducible by nobody). This file is the same
 # server, restartable by anyone.
 #
-# Addressing rule (operator, 2026-08-27): the primary lives on scitex-nas-03;
+# Addressing rule (operator, 2026-08-27): the primary lives on db-primary;
 # every other host runs a replica that keeps working while isolated and
 # resyncs when it returns. Sync logic belongs to each leaf package — this
 # file only provides the server.
@@ -23,7 +23,7 @@ services:
       PGDATA: /var/lib/postgresql/data
       PGPASSFILE: /var/lib/postgresql/.pgpass
     volumes:
-      - ${SCITEX_PG_DATA:?path to the data directory, e.g. ~/.scitex/pg/cards18}:/var/lib/postgresql/data
+      - ${SCITEX_PG_DATA:?path to the data directory, e.g. ~/.scitex/pg/pg18}:/var/lib/postgresql/data
       - ${SCITEX_PG_WAL_ARCHIVE:?path to the WAL archive dir}:/var/lib/postgresql/wal-archive
       - ${SCITEX_PG_PGPASS:?path to a .pgpass file}:/var/lib/postgresql/.pgpass
       # The archive_command (archive-wal.sh beside this file), read-only.
@@ -70,7 +70,7 @@ services:
       - max_replication_slots=${SCITEX_PG_MAX_REPLICATION_SLOTS:-20}
       # Connection logging, REDUCED rather than removed (2026-11-25). 'all' wrote
       # four lines per connection plus a disconnection line into the docker log,
-      # which grew to 129 GB and filled /volume1. 'authorization' keeps one line
+      # which grew to 129 GB and filled the volume. 'authorization' keeps one line
       # per connection with role, database and application (ADR-0013 tier 1:
       # who connected, from where, when); disconnections are dropped. Both are
       # reload-level settings; declared here they override postgresql.conf.

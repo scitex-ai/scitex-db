@@ -3,10 +3,10 @@
 # CONTENT, and FAIL LOUDLY when anything about the archive is wrong.
 #
 # WHY THIS EXISTS. WAL sitting only on the primary is worth nothing the moment
-# the primary is what failed. Measured 2026-08-27 on scitex-nas-03: 208
+# the primary is what failed. Measured 2026-08-27 on db-primary: 208
 # archived segments, all on the same disk as the database they protect.
 #
-# This is a PORT of compute-04's wal_sync.sh, which paid for its verdict rules
+# This is a PORT of db-replica-4's wal_sync.sh, which paid for its verdict rules
 # in production (its own header records the audits). The rules it inherits:
 #   - archiver health is checked FIRST and FAILS the run -- an alert that
 #     cannot fail the unit is a printout, not an alarm (2026-08-25 defect #1)
@@ -44,8 +44,8 @@
 set -uo pipefail
 
 : "${SCITEX_PG_ARCHIVE_DIR:?path of the primary WAL archive dir}"
-: "${SCITEX_PG_OFFSITE_HOST:?ssh host to push to, e.g. scitex-nas-02}"
-: "${SCITEX_PG_OFFSITE_PATH:?remote path, e.g. pg-backups/nas-03/wal-archive}"
+: "${SCITEX_PG_OFFSITE_HOST:?ssh host to push to, e.g. offsite-host}"
+: "${SCITEX_PG_OFFSITE_PATH:?remote path, e.g. pg-backups/primary/wal-archive}"
 : "${SCITEX_PG_ARCHIVER_STATUS:?command printing key=value archiver status}"
 SSH_KEY="${SCITEX_PG_SSH_KEY:-}"           # explicit identity; alias-default otherwise
 SUDO="${SCITEX_PG_SUDO:-}"                 # e.g. "/usr/bin/sudo -n" when the archive
@@ -55,7 +55,7 @@ STALE_MIN="${SCITEX_PG_ARCHIVE_STALE_MIN:-30}"
 SEGMENT_BYTES="${SCITEX_PG_WAL_SEGMENT_BYTES:-16777216}"
 # Files hashed (each side) per run. Bounds the first runs after deployment,
 # when nothing is in the ledger yet; later runs only hash new segments.
-# Measured on nas-03 -> nas-02 (2026-11-25): 256 files took ~3.5 min, too
+# Measured on db-primary -> offsite-host (2026-11-25): 256 files took ~3.5 min, too
 # close to the unit's 300 s timeout; 64 is ~50 s, and steady state archives
 # ~3 segments per 15-minute run.
 VERIFY_MAX="${SCITEX_PG_VERIFY_MAX:-64}"
@@ -200,7 +200,7 @@ else
   fi
 fi
 
-# --- 4. far-side SIZES (busybox on the NAS: ls -ln, not find -printf) -------
+# --- 4. far-side SIZES (busybox on the offsite host: ls -ln, not find -printf) -------
 if ! remote "cd $RPATH && LC_ALL=C ls -ln" > "$WORK/remote" 2>/dev/null; then
   if [ "$DRY_RUN" = 1 ]; then
     : > "$WORK/remote"

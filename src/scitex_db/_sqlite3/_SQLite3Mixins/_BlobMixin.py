@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-09-11 05:50:10 (ywatanabe)"
-# File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_sqlite3/_SQLite3Mixins/_BlobMixin.py
+# File: src/scitex_db/_sqlite3/_SQLite3Mixins/_BlobMixin.py
 # ----------------------------------------
 from __future__ import annotations
 import os

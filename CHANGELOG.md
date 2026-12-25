@@ -19,6 +19,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The example settings below `deploy/postgres/` are now `env.example`, `backup/dump.env.example`,
+  `backup/dump.env.tenant-store.example`, `backup/wal-sync.env.example` and `replica/replica.env.example`.
 - `scitex-logging` 0.2.3 or newer is required, for its plain console.
 
 ## [0.4.0] — 2026-12-25

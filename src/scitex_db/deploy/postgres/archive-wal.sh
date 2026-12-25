@@ -5,7 +5,7 @@
 #   archive_command = '/usr/local/bin/scitex-pg-archive-wal "%p" "%f" /var/lib/postgresql/wal-archive'
 #
 # WHY THIS REPLACES `test ! -f DEST && cp SRC DEST` (incident 2026-11-24/25,
-# scitex-nas-03). The disk filled while `cp` was writing segment 7D...CF. cp
+# db-primary). The disk filled while `cp` was writing segment 7D...CF. cp
 # died with ENOSPC and left a TRUNCATED file under the final name. Every retry
 # then ran `test ! -f DEST`, found that file, and exited 1. The archiver could
 # never succeed again, so WAL piled up in pg_wal until a human intervened. The

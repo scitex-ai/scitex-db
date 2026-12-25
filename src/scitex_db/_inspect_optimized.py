@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-09-10 13:20:00 (ywatanabe)"
-# File: /data/gpfs/projects/punim2354/ywatanabe/SciTeX-Code/src/scitex/db/_inspect_optimized.py
+# File: src/scitex_db/_inspect_optimized.py
 # ----------------------------------------
 from __future__ import annotations
 import os

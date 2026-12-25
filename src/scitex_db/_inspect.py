@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-09-11 19:04:11 (ywatanabe)"
-# File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_inspect.py
+# File: src/scitex_db/_inspect.py
 # ----------------------------------------
 from __future__ import annotations
 import os

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-02-27 22:15:24 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex_dev/src/scitex/db/_PostgreSQLMixins/_QueryMixin.py
+# File: src/scitex_db/_postgresql/_PostgreSQLMixins/_QueryMixin.py
 
 THIS_FILE = (
     "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_PostgreSQLMixins/_QueryMixin.py"

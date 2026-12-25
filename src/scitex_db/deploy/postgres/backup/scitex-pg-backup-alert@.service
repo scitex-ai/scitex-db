@@ -16,10 +16,10 @@ Documentation=https://github.com/scitex-ai/scitex-db
 #     reads this file over ssh. Named, scheduled, and real.
 #
 # A card-raising version was drafted first and DISCARDED: scitex-cards is not
-# installed on nas-03 (measured 2026-08-27 — absent from PATH, ~/.local/bin and
+# installed on db-primary (measured 2026-08-27 — absent from PATH, ~/.local/bin and
 # /opt/venv-sac), so a unit shelling it would have been a gate incapable of
 # firing, which is worse than no gate because the unit file would still claim
-# one. Installing scitex-cards on nas-03 is the carded follow-up that upgrades
+# one. Installing scitex-cards on db-primary is the carded follow-up that upgrades
 # this record into a push gate.
 #
 # It is a systemd OnFailure= dependency rather than a check inside each script

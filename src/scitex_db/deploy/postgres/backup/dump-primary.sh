@@ -6,7 +6,7 @@
 # chain is not a dump: pg_dump restores anywhere without WAL; PITR replays to
 # a moment. Keeping both is deliberate, not redundancy.
 #
-# Ported failure discipline (compute-04's scitex-pg-backup.sh + pitr_anchor.sh,
+# Ported failure discipline (db-replica-4's scitex-pg-backup.sh + pitr_anchor.sh,
 # whose headers record what each rule cost):
 #   - any dump failure fails the unit; a push failure fails the unit AFTER the
 #     local dumps exist (local-first: a broken offsite host never costs a dump)

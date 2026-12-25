@@ -3,7 +3,7 @@
 Every test runs the real script with /bin/sh against real files in a temp
 directory. The "copy cut short" cases make the copy fail for real by lowering
 RLIMIT_FSIZE (``ulimit -f``) with SIGXFSZ ignored, so ``write(2)`` returns
-EFBIG part-way through, just as ENOSPC did on scitex-nas-03 on 2026-11-24.
+EFBIG part-way through, just as ENOSPC did on db-primary on 2026-11-24.
 
 Each test asserts ONE outcome tuple (exit status, archive contents, ...), so a
 failure prints the whole observed state rather than stopping at the first

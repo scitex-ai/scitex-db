@@ -2,7 +2,7 @@
 
 Runs the real script with bash against a real PostgreSQL in a throwaway
 container (SCITEX_PG_EXEC = ``docker exec -i <container>``, as the
-clew-store instance does), real pg_dump / pg_restore / rsync / sha256sum.
+tenant-store instance does), real pg_dump / pg_restore / rsync / sha256sum.
 The offsite host is a second temp directory reached through SCITEX_PG_RSH,
 a remote-shell stand-in with ssh's calling convention (HOST CMD...).
 """
@@ -28,7 +28,7 @@ SCRIPT = (
     / "backup"
     / "dump-primary.sh"
 )
-OFFSITE = "pg-backups/test/clew-store-dumps"
+OFFSITE = "pg-backups/test/tenant-store-dumps"
 FAKE_RSH = """#!/bin/sh
 shift
 cd "$FAKE_REMOTE_HOME" || exit 255
@@ -108,8 +108,8 @@ def cluster():
                 "store",
                 "-q",
             ],
-            input=b"CREATE SCHEMA scitex_u_a; CREATE TABLE scitex_u_a.claims_rows(id int, v text);"
-            b"INSERT INTO scitex_u_a.claims_rows SELECT g, 'x' FROM generate_series(1,500) g;",
+            input=b"CREATE SCHEMA tenant_u_a; CREATE TABLE tenant_u_a.claims_rows(id int, v text);"
+            b"INSERT INTO tenant_u_a.claims_rows SELECT g, 'x' FROM generate_series(1,500) g;",
             check=True,
             capture_output=True,
         )

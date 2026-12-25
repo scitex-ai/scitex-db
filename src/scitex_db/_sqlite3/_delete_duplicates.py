@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-07-16 14:00:04 (ywatanabe)"
-# File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_sqlite3/_delete_duplicates.py
+# File: src/scitex_db/_sqlite3/_delete_duplicates.py
 # ----------------------------------------
 import os
 import sys

@@ -12,7 +12,7 @@ the operator ruled against: *「Postgres の中で手作業があるとこうい
 
 | | primary | replica |
 |---|---|---|
-| host | scitex-nas-03 | compute-01..04 |
+| host | db-primary | db-replica-1..4 |
 | runtime | docker + compose | **apptainer** + systemd user unit |
 | image | `postgres:18-trixie` | `~/.scitex/pg/postgres18.sif` |
 | port | 55432 | 55432 |
@@ -35,54 +35,54 @@ empty reads exactly like "not containerised", and is wrong. Read the unit:
 ## The fleet's actual shape (measured 2026-08-28)
 
 ```
-                      nas-03  PRIMARY (docker/compose, the only writer)
+                    db-primary  PRIMARY (docker/compose, the only writer)
                         |
       +---------+-------+-------+---------+
       |         |               |         |
-  compute-01 compute-02   compute-03  compute-04     direct standbys (apptainer)
+ db-replica-1 db-replica-2  db-replica-3 db-replica-4  direct standbys (apptainer)
 ```
 
-`nas-02` also held a standby until 2026-08-28 — a **cascaded** one following
-compute-04 rather than the primary. It was retired on the operator's call: it
+`offsite-host` also held a standby until 2026-08-28 — a **cascaded** one following
+db-replica-4 rather than the primary. It was retired on the operator's call: it
 carried nothing that did not already exist on six other machines, and it made
 the offsite host depend on a compute node staying up. Stopped, not deleted;
 the 1.3G datadir is still on disk pending confirmation.
 
-Seven of nine hosts. `nas-01` is not a candidate: armv7l 32-bit ARM, no
+Seven of nine hosts. `old-host` is not a candidate: armv7l 32-bit ARM, no
 container runtime, and not on the overlay — it cannot reach the primary, whose
-`pg_hba` admits replication only from `100.64.0.0/10`. It is a backup target.
+`pg_hba` admits replication only from `192.0.2.0/24`. It is a backup target.
 The two laptops are the logical-replication case, not this one.
 
 ### A cascaded standby is invisible from the primary
 
-`nas-02` follows **compute-04**, not nas-03. So it does **not** appear in the
+`offsite-host` follows **db-replica-4**, not db-primary. So it does **not** appear in the
 primary's `pg_stat_replication` — a standby only ever shows up on its own
-upstream. Reasoning "nas-03 doesn't list it, therefore it isn't replicating"
+upstream. Reasoning "db-primary doesn't list it, therefore it isn't replicating"
 is a true premise with a false conclusion, and it cost three wrong turns to
 undo. To map the tree, query `pg_stat_replication` on **every** node, not just
 the root.
 
-Note the coupling this creates: nas-02 is the offsite copy and has the longest
-dependency chain. If compute-04 stops, the machine furthest from the primary
-stops receiving. Repointing it directly at nas-03 with its own slot removes
+Note the coupling this creates: offsite-host is the offsite copy and has the longest
+dependency chain. If db-replica-4 stops, the machine furthest from the primary
+stops receiving. Repointing it directly at db-primary with its own slot removes
 that.
 
 ### Three probes that lie about whether a replica exists
 
 Measured while mapping this, each one wrong in a different way:
 
-- **`docker ps` filtered by an expected name.** nas-02's replica is called
+- **`docker ps` filtered by an expected name.** offsite-host's replica is called
   `pg18-replica`, not `scitex-*`. Filtering a population by the name you expect
   is not an enumeration.
 - **`sudo test -f standby.signal && echo PRESENT || echo absent`.** On a host
   where sudo needs a password, the *sudo failure* renders as "file absent".
   Read from inside the container, where no host sudo is involved.
 - **`ss -ltn | grep 55432` and `/dev/tcp` and `ping`** all reported nothing on
-  the QNAP while postgres was demonstrably serving — non-root `ss` does not see
+  that host while postgres was demonstrably serving — non-root `ss` does not see
   the socket, the remote shell is `sh`, and `ping` needs root. Only running the
   real client (`pg_isready`) was correct.
 
-`PGDATA` is also not always `/var/lib/postgresql/data`; on nas-02 it is
+`PGDATA` is also not always `/var/lib/postgresql/data`; on offsite-host it is
 `/work/data`. Ask the process (`printenv PGDATA`), do not assume the image
 default.
 
@@ -90,10 +90,10 @@ default.
 
 Only two, measured across all four replicas 2026-08-27:
 
-- `SCITEX_PG_SLOT` — this replica's slot on the primary (`replica_c01`…`c04`)
+- `SCITEX_PG_SLOT` — this replica's slot on the primary (`replica_1`…`replica_4`)
 - `SCITEX_PG_LISTEN` — this host's own overlay address
 
-Everything else is identical. Copy `replica.env.compute-01.example`, change
+Everything else is identical. Copy `replica.env.example`, change
 those two.
 
 ## Building a replica from nothing
@@ -102,14 +102,14 @@ those two.
    self-healing: the primary retains WAL for a disconnected replica so it
    catches up on return instead of needing a rebuild.
 
-       SELECT pg_create_physical_replication_slot('replica_cNN');
+       SELECT pg_create_physical_replication_slot('replica_N');
 
 2. **On the replica host**, take a base backup as `svc_replica`. `-R` writes
    `standby.signal` and `primary_conninfo` for you — that is where the running
    replicas' `postgresql.auto.conf` came from:
 
-       pg_basebackup -h scitex-primary -p 55432 -U svc_replica \
-         -D ~/.scitex/pg/18/main -R -S replica_cNN -X stream -P
+       pg_basebackup -h db-primary -p 55432 -U svc_replica \
+         -D ~/.scitex/pg/18/main -R -S replica_N -X stream -P
 
 3. Set `listen_addresses` and `port` in `postgresql.conf`.
 
@@ -137,9 +137,9 @@ partition survivable is the same one that makes an abandoned slot dangerous.
 
 ## Preconditions that are easy to miss
 
-- `scitex-primary` must resolve on the replica host (`/etc/hosts` or DNS).
+- `db-primary` must resolve on the replica host (`/etc/hosts` or DNS).
   `primary_conninfo` names it rather than addressing it; when resolution breaks,
   replication stops with what looks like a network fault.
 - `~/.pgpass` must carry the `svc_replica` row, mode 0600.
 - pg_hba on the primary admits replication over loopback and the overlay
-  (`100.64.0.0/10`) only — not over the LAN.
+  (`192.0.2.0/24`) only — not over the LAN.

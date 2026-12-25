@@ -9,7 +9,7 @@ OnFailure=scitex-pg-backup-alert@%n.service
 Type=oneshot
 EnvironmentFile=%h/.scitex/pg/dump.env
 # Self-bounding: the cards DB is a few hundred MB; 900s is generous and still
-# cannot hang forever (pattern from compute-04's proven lane).
+# cannot hang forever (pattern from db-replica-4's proven lane).
 ExecStart=/usr/bin/timeout 900 %h/.scitex/pg/bin/dump-primary.sh
 StandardOutput=append:%h/.scitex/pg/logs/dump.log
 StandardError=append:%h/.scitex/pg/logs/dump.log

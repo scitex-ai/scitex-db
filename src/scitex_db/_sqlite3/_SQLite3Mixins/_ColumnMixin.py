@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-09-11 08:00:00 (ywatanabe)"
-# File: /data/gpfs/projects/punim2354/ywatanabe/SciTeX-Code/src/scitex/db/_sqlite3/_SQLite3Mixins/_ColumnMixin.py
+# File: src/scitex_db/_sqlite3/_SQLite3Mixins/_ColumnMixin.py
 # ----------------------------------------
 from __future__ import annotations
 import os

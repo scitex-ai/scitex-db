@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-09-10 08:05:21 (ywatanabe)"
-# File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_check_health.py
+# File: src/scitex_db/_check_health.py
 # ----------------------------------------
 from __future__ import annotations
 import os

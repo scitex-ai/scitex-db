@@ -2,7 +2,7 @@
 
 ## The hole this closes
 
-Measured 2026-08-27 on scitex-nas-03 (the fleet primary): archiver healthy,
+Measured 2026-08-27 on db-primary (the fleet primary): archiver healthy,
 208 segments archived — every one of them on the same disk as the database
 they exist to protect. `archive_command` copies to a local directory and
 nothing shipped it anywhere. One disk failure loses the database AND its
@@ -11,7 +11,7 @@ recovery chain together. (Standing card:
 
 ## What it is
 
-- `wal-sync-primary.sh` ports compute-04's production `wal_sync.sh` verdict
+- `wal-sync-primary.sh` ports db-replica-4's production `wal_sync.sh` verdict
   rules. Its header records the audits that paid for them. Archiver health is
   checked first, and a failure fails the unit. Zero segments with archiving on
   is an emergency. Staleness and timeline are gated, because `failed=0`
@@ -34,20 +34,20 @@ recovery chain together. (Standing card:
     alerts, does not push it, and does not prune it.
   - **Every alert exits non-zero.** `--dry-run` measures and verifies but
     changes nothing.
-- `archiver_status.sh` is the `SCITEX_PG_ARCHIVER_STATUS` command on nas-03.
+- `archiver_status.sh` is the `SCITEX_PG_ARCHIVER_STATUS` command on db-primary.
   It prints the primary's archiver state as `key=value` lines through
   `docker exec … psql`. When psql cannot connect, every value is empty, and
   wal-sync reports that as the database being down. It ran untracked on
-  nas-03 from 2026-08-28 and is tracked here verbatim since 2026-11-25.
+  db-primary from 2026-08-28 and is tracked here verbatim since 2026-11-25.
 - `scitex-pg-wal-sync.{service,timer}` — user units, every 15 minutes.
-- `wal-sync.env.<host>.example` — per-host values. Nothing is baked in; the
+- `wal-sync.env.example` — per-host values. Nothing is baked in; the
   script refuses to run without its declarations (`:?`).
 
-## Installing (nas-03)
+## Installing (db-primary)
 
     mkdir -p ~/.scitex/pg/bin ~/.scitex/pg/logs
     cp -f wal-sync-primary.sh ~/.scitex/pg/bin/
-    cp -f wal-sync.env.nas-03.example ~/.scitex/pg/wal-sync.env   # edit
+    cp -f wal-sync.env.example ~/.scitex/pg/wal-sync.env   # edit
     cp -f scitex-pg-wal-sync.{service,timer} ~/.config/systemd/user/
     systemctl --user daemon-reload
     systemctl --user enable --now scitex-pg-wal-sync.timer
@@ -59,7 +59,7 @@ recovery chain together. (Standing card:
     ~/.scitex/pg/bin/wal-sync-primary.sh --dry-run; echo rc=$?   # changes nothing
     systemctl --user start scitex-pg-wal-sync.service; echo rc=$?
     tail ~/.scitex/pg/logs/wal-sync.log
-    ssh -i ~/.ssh/id_mesh scitex-nas-02 'ls pg-backups/nas-03/wal-archive | wc -l'
+    ssh -i ~/.ssh/id_backup offsite-host 'ls pg-backups/primary/wal-archive | wc -l'
 
 The far-side count must match the local archive. The unit exits non-zero on
 a broken archiver, a failed push, or an unreadable archive dir — an
@@ -111,11 +111,11 @@ run fails, so an unreadable file is never shipped and counted as a backup.
 Every dump gets a `NAME.dump.sha256` beside it (relative name), shipped with
 it, so a restore anywhere can run `sha256sum -c NAME.dump.sha256`.
 
-### Instance `clew-store` (the Hub's per-project Clew store)
+### Instance `tenant-store` (a second cluster with one namespace per tenant)
 
-The Clew store is its own cluster (`scitex-hub-prod-clew_store-1`): tenant
+The tenant store is its own cluster (container `my-tenant-store`): tenant
 namespaces, RLS policies and tenant logins are not in the hub dump. Use
-`dump.env.clew-store.nas-03.example` (own dump dir and offsite path, verify on)
+`dump.env.tenant-store.example` (own dump dir and offsite path, verify on)
 with a schedule drop-in, e.g. `OnCalendar=*-*-* 04:50,16:50:00 UTC`, five
 minutes after the hub instance. Its globals file is what rebuilds the roles.
 
@@ -266,9 +266,9 @@ nobody is created:
 
 ## Trust prerequisites, stated rather than assumed
 
-- nas-03 → nas-02 ssh as `id_mesh` (authorized 2026-08-27; the alias without
+- db-primary → offsite-host ssh as `id_backup` (authorized 2026-08-27; the alias without
   `-i` selects a different identity and is DENIED — hence the explicit key).
-- sudo on nas-03 (the archive dir is uid-70-owned, mode 700).
+- sudo on db-primary (the archive dir is uid-70-owned, mode 700).
 
 ### How long copies stay on the second machine (`SCITEX_PG_OFFSITE_KEEP_DAYS`)
 
