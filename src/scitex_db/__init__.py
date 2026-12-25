@@ -29,6 +29,7 @@ _LAZY_ATTRS = {
         "._sqlite3._delete_duplicates",
         "delete_sqlite3_duplicates",
     ),
+    "NotDuplicatesError": ("._sqlite3._delete_duplicates", "NotDuplicatesError"),
     "inspect": ("._inspect", "inspect"),
     "check_health": ("._check_health", "check_health"),
     "batch_health_check": ("._check_health", "batch_health_check"),
@@ -62,6 +63,7 @@ def __dir__() -> list[str]:
 
 __all__ = [
     "__version__",
+    "NotDuplicatesError",
     "PostgreSQL",
     "SQLite3",
     "batch_health_check",
