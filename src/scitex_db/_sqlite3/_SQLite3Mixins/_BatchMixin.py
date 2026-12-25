@@ -133,6 +133,18 @@ class _BatchMixin:
                 self.executemany(query, params)
                 return
 
+            # One statement writes every row, so all rows need the keys of
+            # the first: a missing key would be stored as NULL and an extra
+            # key would be dropped without notice.
+            expected_keys = set(rows[0].keys())
+            for index, row in enumerate(rows):
+                if set(row.keys()) != expected_keys:
+                    raise ValueError(
+                        "All rows must have the same keys as the first row: "
+                        f"row {index} has {sorted(map(str, row.keys()))}, "
+                        f"the first row has {sorted(map(str, expected_keys))}"
+                    )
+
             if where:
                 filtered_rows = []
                 for row in rows:

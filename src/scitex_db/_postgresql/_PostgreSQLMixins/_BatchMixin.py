@@ -12,6 +12,18 @@ import pandas as pd
 from ..._BaseMixins._BaseBatchMixin import _BaseBatchMixin
 
 
+def _require_same_keys(records: List[Dict[str, Any]], columns: List[str]) -> None:
+    """Raise when the keys of a record differ from the columns of the statement."""
+    expected = set(columns)
+    for index, record in enumerate(records):
+        if set(record.keys()) != expected:
+            raise ValueError(
+                "All records must have the same keys as the first record: "
+                f"record {index} has {sorted(map(str, record.keys()))}, "
+                f"the statement has {sorted(map(str, expected))}"
+            )
+
+
 class _BatchMixin(_BaseBatchMixin):
     def insert_many(
         self,
@@ -22,14 +34,18 @@ class _BatchMixin(_BaseBatchMixin):
         if not records:
             return
 
+        # The statement is built from the first record, so every record is
+        # checked against it before the first batch is sent.
+        columns = list(records[0].keys())
+        _require_same_keys(records, columns)
         query = self._prepare_insert_query(table, records[0])
         if batch_size and batch_size > 0:
             for i in range(0, len(records), batch_size):
                 batch = records[i : i + batch_size]
-                parameters = self._prepare_batch_parameters(batch)
+                parameters = self._prepare_batch_parameters(batch, columns)
                 self.executemany(query, parameters)
         else:
-            parameters = self._prepare_batch_parameters(records)
+            parameters = self._prepare_batch_parameters(records, columns)
             self.executemany(query, parameters)
 
     def _prepare_insert_query(self, table: str, record: Dict[str, Any]) -> str:
@@ -39,11 +55,15 @@ class _BatchMixin(_BaseBatchMixin):
         placeholders_str = ", ".join(placeholders)
         return f"INSERT INTO {table} ({columns_str}) VALUES ({placeholders_str})"
 
-    def _prepare_batch_parameters(self, records: List[Dict[str, Any]]) -> List[tuple]:
+    def _prepare_batch_parameters(
+        self, records: List[Dict[str, Any]], columns: Optional[List[str]] = None
+    ) -> List[tuple]:
         if not records:
             return []
 
-        columns = list(records[0].keys())
+        if columns is None:
+            columns = list(records[0].keys())
+        _require_same_keys(records, columns)
         return [tuple(record[col] for col in columns) for record in records]
 
     def dataframe_to_sql(

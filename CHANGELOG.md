@@ -9,6 +9,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `SQLite3.insert_many()` and `replace_many()` raise `ValueError` and write nothing when the rows
+  do not all have the same keys. Before, the columns came from the first row only: a value under
+  a key that only a later row had was dropped without notice, and a missing key was stored as
+  NULL. An error was chosen over the union of the keys: one statement writes all rows, and a
+  filled-in NULL would override the default of the column. Default behaviour changes: rows with
+  different keys now raise. PostgreSQL `insert_many()` checks every record against the first one
+  before the first batch is sent; before, each batch took the columns from its own first record.
 - `SQLite3.update_many()` refuses a call without `where` with `ValueError` and changes no row.
   Before, every input row was written to the whole table and the last one won, so all rows
   ended with the same values. Default behaviour changes: a call without `where` now raises;

@@ -130,3 +130,31 @@ def test_update_many_with_where_updates_only_the_matching_rows(tmp_path):
         rows = db.conn.execute("SELECT * FROM t ORDER BY id").fetchall()
     # Assert
     assert rows == [(1, 10), (2, 20), (3, 3)]
+
+
+@pytest.mark.parametrize("method", ["insert_many", "replace_many"])
+@pytest.mark.parametrize("rows", [[{"a": 1}, {"a": 2, "b": 99}], [{"a": 1, "b": 5}, {"a": 2}]])
+def test_rows_with_different_keys_are_refused_and_nothing_is_written(tmp_path, method, rows):
+    # Arrange
+    path = tmp_path / "keys.db"
+    _seed_plain(path, "CREATE TABLE t(a INTEGER, b INTEGER DEFAULT 7);")
+    # Act
+    with SQLite3(str(path)) as db:
+        with pytest.raises(ValueError, match="same keys"):
+            getattr(db, method)("t", rows)
+        stored = db.conn.execute("SELECT * FROM t").fetchall()
+    # Assert
+    assert stored == []
+
+
+@pytest.mark.parametrize("method", ["insert_many", "replace_many"])
+def test_rows_with_the_same_keys_in_another_order_are_written(tmp_path, method):
+    # Arrange
+    path = tmp_path / "order.db"
+    _seed_plain(path, "CREATE TABLE t(a INTEGER, b INTEGER);")
+    # Act
+    with SQLite3(str(path)) as db:
+        getattr(db, method)("t", [{"a": 1, "b": 2}, {"b": 4, "a": 3}])
+        stored = db.conn.execute("SELECT * FROM t ORDER BY a").fetchall()
+    # Assert
+    assert stored == [(1, 2), (3, 4)]

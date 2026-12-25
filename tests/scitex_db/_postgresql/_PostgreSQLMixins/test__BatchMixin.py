@@ -165,3 +165,23 @@ def test_dataframe_to_sql_rejects_unknown_if_exists_value():
     # Assert
     with ctx:
         mixin.dataframe_to_sql(df, "t", if_exists="bogus")
+
+
+@pytest.mark.parametrize(
+    "records",
+    [[{"a": 1}, {"a": 2, "b": 99}], [{"a": 1, "b": 5}, {"a": 2}]],
+)
+def test_prepare_batch_parameters_refuses_records_with_different_keys(records):
+    # Arrange
+    mixin = _BatchMixin()
+    # Act / Assert
+    with pytest.raises(ValueError, match="same keys"):
+        mixin._prepare_batch_parameters(records)
+
+
+def test_prepare_batch_parameters_refuses_a_batch_that_differs_from_the_statement():
+    # Arrange
+    mixin = _BatchMixin()
+    # Act / Assert
+    with pytest.raises(ValueError, match="same keys"):
+        mixin._prepare_batch_parameters([{"b": 1}], ["a"])
