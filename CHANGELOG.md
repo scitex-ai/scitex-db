@@ -9,6 +9,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- SQLite `save_to_csv()` and `load_from_csv()` keep the values: "007" came back as
+  "7", "NA" and "None" as NULL, and a large integer beside a NULL lost its last
+  digit. With `if_exists="replace"` the columns keep their declared types. CSV
+  columns that the table does not have are named in a warning.
 - `check_health(fix_issues=True)` never repaired anything. It now rebuilds damaged
   indexes and checks again; tables are not touched. When data itself is damaged,
   it changes nothing and recommends a restore from backup.

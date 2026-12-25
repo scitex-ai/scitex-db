@@ -166,3 +166,66 @@ def test_valid_import_sizes_preserve_rows_and_schema(tmp_path, batch_size, chunk
         "schema": [("id", "INTEGER", 1), ("value", "TEXT", 0)],
         "indexes": [("record_value_idx",)], "csv_bytes": original_csv,
     }
+
+
+SCHEMA = "CREATE TABLE {} (code TEXT, name VARCHAR(9), n INTEGER, x REAL, flag BOOLEAN, free)"
+VALUES = [
+    ("007", "NA", 9007199254740993, 0.1, 1, 5),
+    ("010", "None", None, 1e-300, 0, None),
+    ("1e5", "nan", -1, None, None, 2),
+]
+
+
+def _import(tmp_path, text, if_exists="append"):
+    """Rows of the typed table after the import of a CSV text."""
+    path = tmp_path / "in.csv"
+    path.write_text(text, encoding="utf-8")
+    with SQLite3(str(tmp_path / "import.db")) as db:
+        db.execute(SCHEMA.format("t"))
+        db.load_from_csv("t", str(path), if_exists=if_exists)
+        return db.execute("SELECT * FROM t").fetchall()
+
+
+@pytest.mark.parametrize("if_exists", ["append", "replace"])
+@pytest.mark.parametrize("chunk_size", [1, 100])
+def test_exported_rows_come_back_unchanged(tmp_path, if_exists, chunk_size):
+    # Arrange
+    path = str(tmp_path / "t.csv")
+    with SQLite3(str(tmp_path / "round.db")) as db:
+        db.execute(SCHEMA.format("a"))
+        db.execute(SCHEMA.format("b"))
+        db.executemany("INSERT INTO a VALUES (?, ?, ?, ?, ?, ?)", VALUES)
+        # Act
+        db.save_to_csv("a", path)
+        db.load_from_csv("b", path, if_exists=if_exists, chunk_size=chunk_size)
+        rows = db.execute("SELECT * FROM b").fetchall()
+    # Assert
+    assert rows == VALUES
+
+
+def test_missing_marks_in_number_columns_become_null(tmp_path):
+    # Arrange
+    text = "code,name,n,x,flag,free\nNA,a,NA,NaN,,1\n"
+    # Act
+    rows = _import(tmp_path, text)
+    # Assert
+    assert rows == [("NA", "a", None, None, None, 1)]
+
+
+def test_words_true_and_false_become_numbers_in_a_boolean_column(tmp_path):
+    # Arrange
+    text = "code,name,n,x,flag,free\na,b,1,1,True,1\nc,d,1,1,false,1\n"
+    # Act
+    rows = _import(tmp_path, text)
+    # Assert
+    assert [row[4] for row in rows] == [1, 0]
+
+
+def test_unknown_csv_column_is_named_in_a_warning(tmp_path, caplog):
+    # Arrange
+    text = "code,surplus\na,1\n"
+    # Act
+    with caplog.at_level("WARNING"):
+        _import(tmp_path, text)
+    # Assert
+    assert "surplus" in caplog.text
