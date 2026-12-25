@@ -14,16 +14,48 @@ import sqlite3
 class _TransactionMixin:
     """Transaction management functionality"""
 
+    #: Whether a BEGIN, not a single write, opened the current transaction.
+    _transaction_is_explicit = False
+
+    def _in_explicit_transaction(self) -> bool:
+        """Whether the caller, not one single write, decides when to commit."""
+        if self.conn is None or not self.conn.in_transaction:
+            # It ended without passing through this class, e.g. conn.commit().
+            self._transaction_is_explicit = False
+        return self._transaction_is_explicit
+
     @contextlib.contextmanager
     def transaction(self):
+        """Commit the block as a whole, or undo it as a whole.
+
+        Inside an open transaction the block becomes a savepoint: a failure
+        undoes this block only, and the outer transaction decides the rest.
+        """
         with self.lock:
+            if self._in_explicit_transaction():
+                with self._savepoint():
+                    yield
+                return
             self.begin()
             try:
                 yield
                 self.commit()
-            except Exception as e:
+            except BaseException:
                 self.rollback()
-                raise e
+                raise
+
+    @contextlib.contextmanager
+    def _savepoint(self):
+        self.conn.execute("SAVEPOINT scitex_db_nested")
+        try:
+            yield
+        except BaseException:
+            # SQLite itself may already have ended the whole transaction.
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK TO scitex_db_nested")
+                self.conn.execute("RELEASE scitex_db_nested")
+            raise
+        self.conn.execute("RELEASE scitex_db_nested")
 
     def begin(self) -> None:
         # Python's sqlite3 module opens an implicit transaction before any
@@ -37,9 +69,11 @@ class _TransactionMixin:
 
     def commit(self) -> None:
         self.conn.commit()
+        self._transaction_is_explicit = False
 
     def rollback(self) -> None:
         self.conn.rollback()
+        self._transaction_is_explicit = False
 
     def enable_foreign_keys(self) -> None:
         self.execute("PRAGMA foreign_keys = ON")

@@ -74,8 +74,14 @@ class _BlobMixin:
         """
         )
 
-        # Serialize data
-        if isinstance(data, np.ndarray):
+        # Serialize data. The raw bytes of object arrays are memory addresses,
+        # and those of masked and structured arrays lack the mask and fields.
+        if (
+            isinstance(data, np.ndarray)
+            and not isinstance(data, np.ma.MaskedArray)
+            and not data.dtype.hasobject
+            and data.dtype.names is None
+        ):
             data_bytes = data.tobytes()
             data_type = f"ndarray:{data.dtype}:{data.shape}"
         else:
@@ -114,7 +120,8 @@ class _BlobMixin:
                 json.dumps(metadata) if metadata else None,
             ),
         )
-        self.commit()
+        if not self._in_explicit_transaction():
+            self.commit()
 
     # def load_blob(
     #     self,
@@ -234,7 +241,7 @@ class _BlobMixin:
             params = (key,) + id_params
 
             if where:
-                query += f" AND {where}"
+                query += f" AND ({where})"
 
             result = self.execute(query, params).fetchone()
 

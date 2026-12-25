@@ -201,8 +201,8 @@ class _BatchMixin:
                 self.executemany(query, values)
 
         except sqlite3.Error as e:
-            self.rollback()
-            raise ValueError(f"Batch operation failed: {e}")
+            # Every caller runs inside ``transaction()``, which undoes the batch.
+            raise ValueError(f"Batch operation failed: {e}") from e
 
     def update_many(
         self,
