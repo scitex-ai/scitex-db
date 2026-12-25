@@ -75,10 +75,8 @@ SQLite example does not connect to or qualify PostgreSQL. See
 
 ## Health and maintenance limits
 
-Existing-file health scans currently use undeclared umbrella-provider imports;
-a core-only installation does not establish completed health or repair support.
-Use [15_maintenance.md](15_maintenance.md) for the separate missing-file report
-and preview/apply contracts. The example above uses only inspection and default
+`check_health(path)` works with the core installation; see
+[15_maintenance.md](15_maintenance.md) for what it reads and what it reports. The example above uses only inspection and default
 read-only duplicate preview on its owned fixture.
 
 ## Source and behavioral evidence

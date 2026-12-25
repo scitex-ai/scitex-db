@@ -7,6 +7,31 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-25
+
+### Added
+
+- `deploy/postgres/backup/basebackup-primary.sh` with a weekly timer: a full physical copy of the
+  primary, confirmed on the second machine by SHA-256, the newest three kept. `--check-age` fails
+  when no recent copy exists. Archived WAL can only be replayed from such a copy.
+
+### Fixed
+
+- `check_health()`, `batch_health_check()` and `scitex-db check-health` work without the `scitex`
+  package. Before, they stopped at every existing file.
+- The health check finds damaged data. Before, the array and blob checks ignored every error and
+  always answered "loadable". Now every array and blob is decoded, arrays are compared with their
+  stored hash, and the issue names table, column and value. Pickles are not loaded.
+- A file with unreadable data or a failed integrity check is `CRITICAL`; it could be `HEALTHY`.
+- A file of 0 bytes is `ISSUES_FOUND`, and one shorter than a SQLite header is `CRITICAL`. Both were
+  `HEALTHY`, because SQLite opens them as new databases.
+- Table names that need quoting no longer end the scan.
+
+### Changed
+
+- `scitex-db check-health` prints the status of each file, supports `--json`, and exits with 1
+  when a file is not `HEALTHY`.
+
 ## [0.3.1] — 2026-12-25
 
 ### Added

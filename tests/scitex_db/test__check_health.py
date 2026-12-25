@@ -1,9 +1,8 @@
-"""Native connection cleanup, separate from health/loadability acceptance.
+"""Native connection cleanup during a completed health check.
 
 Python 3.13 diagnoses an unclosed sqlite3 connection during actual collection.
 Older interpreters run the same controls but do not establish that diagnostic.
-The currently undeclared umbrella dependency is recorded, never accepted as a
-successful health check or replaced with a mock.
+What the check finds is tested in ``test__loadability.py``.
 """
 
 import json
@@ -36,13 +35,8 @@ import scitex_db._check_health as health_module
 path=Path(sys.argv[1]);before=path.read_bytes()
 with warnings.catch_warnings(record=True) as seen:
     warnings.simplefilter("always", ResourceWarning)
-    try:
-        result=health_module.check_health(str(path), verbose=False)
-        outcome="completed"
-    except ModuleNotFoundError as exc:
-        if exc.name != "scitex":
-            raise
-        outcome="unavailable_umbrella"
+    result=health_module.check_health(str(path), verbose=False)
+    outcome="completed" if "status" in result else "incomplete"
     gc.collect()
     gc.collect()
 observed={
@@ -76,5 +70,5 @@ def test_health_scan_closes_native_connection(health_resource_case):
         result.returncode == 0
         and report["unclosed_databases"] == []
         and report["database_bytes_unchanged"]
-        and report["outcome"] in {"completed", "unavailable_umbrella"}
+        and report["outcome"] == "completed"
     )

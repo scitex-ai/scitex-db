@@ -14,5 +14,5 @@ entry remains available for existing skill links.
 SQLite and PostgreSQL do not expose interchangeable method sets. Maintenance
 helpers accept SQLite file paths: inspection returns a list of table records,
 and deduplication previews by default. See
-[15_maintenance.md](15_maintenance.md) for explicit apply behavior and the
-current health-provider limitation.
+[15_maintenance.md](15_maintenance.md) for explicit apply behavior and
+what a health check reads.
