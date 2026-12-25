@@ -9,6 +9,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `delete_sqlite3_duplicates()` with the default `columns="all"` no longer deletes rows that are
+  no duplicates. "all" compares the columns that are no primary key, no BLOB (unless
+  `include_blob=True`) and do not end in `_at`. When rows that match in these columns differ in a
+  left-out column other than a surrogate `INTEGER PRIMARY KEY`, preview and apply raise
+  `NotDuplicatesError` (a `ValueError`) that names the columns, and nothing is deleted. Before,
+  such rows were deleted. Default behaviour changes: the old result needs the columns by name, for
+  example `columns=["name", "value"]`; columns given by name are used as given, without this check.
 - `SQLite3.insert_many()` and `replace_many()` raise `ValueError` and write nothing when the rows
   do not all have the same keys. Before, the columns came from the first row only: a value under
   a key that only a later row had was dropped without notice, and a missing key was stored as

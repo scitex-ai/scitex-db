@@ -54,7 +54,7 @@ def _constraint_results(path):
     return failures
 
 
-@pytest.mark.parametrize("options,expected", [({},(5,2)),({"columns":["name","value"]},(5,2)),({"columns":"name"},(5,2)),({"include_blob":True},(5,1)),({"columns":["id"]},(5,0))])
+@pytest.mark.parametrize("options,expected", [({"columns":["name","value"]},(5,2)),({"columns":"name"},(5,2)),({"columns":["id"]},(5,0))])
 def test_apply_counts_match_selected_groups(apply_database, options, expected):
     # Arrange
     target = str(apply_database)
@@ -68,7 +68,7 @@ def test_apply_preserves_all_schema_definitions(apply_database):
     # Arrange
     before = _apply_snapshot(apply_database)[1]
     # Act
-    delete_sqlite3_duplicates(str(apply_database), "records", dry_run=False)
+    delete_sqlite3_duplicates(str(apply_database), "records", columns=["name", "value"], dry_run=False)
     # Assert
     assert _apply_snapshot(apply_database)[1] == before
 
@@ -77,7 +77,7 @@ def test_apply_preserves_collateral_temp_table(apply_database):
     # Arrange
     before = _apply_snapshot(apply_database)[3]
     # Act
-    delete_sqlite3_duplicates(str(apply_database), "records", dry_run=False)
+    delete_sqlite3_duplicates(str(apply_database), "records", columns=["name", "value"], dry_run=False)
     # Assert
     assert _apply_snapshot(apply_database)[3] == before
 
@@ -86,7 +86,7 @@ def test_apply_retains_native_pk_notnull_check_constraints(apply_database):
     # Arrange
     target = str(apply_database)
     # Act
-    delete_sqlite3_duplicates(target, "records", dry_run=False)
+    delete_sqlite3_duplicates(target, "records", columns=["name", "value"], dry_run=False)
     actual = _constraint_results(apply_database)
     # Assert
     assert actual == [True, True, True]
@@ -96,7 +96,7 @@ def test_apply_preserves_autoincrement_sequence(apply_database):
     # Arrange
     target = str(apply_database)
     # Act
-    delete_sqlite3_duplicates(target, "records", dry_run=False)
+    delete_sqlite3_duplicates(target, "records", columns=["name", "value"], dry_run=False)
     with closing(sqlite3.connect(apply_database)) as connection, connection:
         connection.execute("INSERT INTO records(name,value) VALUES('gamma',9)")
         identifier = connection.execute("SELECT id FROM records WHERE name='gamma'").fetchone()[0]
@@ -108,7 +108,7 @@ def test_apply_runs_existing_delete_triggers(apply_database):
     # Arrange
     target = str(apply_database)
     # Act
-    delete_sqlite3_duplicates(target, "records", dry_run=False)
+    delete_sqlite3_duplicates(target, "records", columns=["name", "value"], dry_run=False)
     # Assert
     assert _apply_snapshot(apply_database)[4] == [(2,), (5,)]
 
@@ -119,7 +119,7 @@ def test_apply_trigger_abort_rolls_back_entire_delete(apply_database):
         connection.execute("CREATE TRIGGER refuse_delete BEFORE DELETE ON records WHEN old.id=5 BEGIN SELECT RAISE(ABORT,'refuse delete'); END")
     before = _apply_snapshot(apply_database)
     # Act
-    result = delete_sqlite3_duplicates(str(apply_database), "records", dry_run=False)
+    result = delete_sqlite3_duplicates(str(apply_database), "records", columns=["name", "value"], dry_run=False)
     # Assert
     assert (result, _apply_snapshot(apply_database)) == ((None, None), before)
 
@@ -130,7 +130,7 @@ def test_apply_foreign_key_restrict_preserves_database(apply_database):
         connection.executescript("CREATE TABLE child(record_id INTEGER REFERENCES records(id) ON DELETE RESTRICT); INSERT INTO child VALUES(2);")
     before = _apply_snapshot(apply_database)
     # Act
-    result = delete_sqlite3_duplicates(str(apply_database), "records", dry_run=False)
+    result = delete_sqlite3_duplicates(str(apply_database), "records", columns=["name", "value"], dry_run=False)
     # Assert
     assert (result, _apply_snapshot(apply_database)) == ((None, None), before)
 
@@ -140,7 +140,7 @@ def test_apply_honors_native_foreign_key_cascade(apply_database):
     with closing(sqlite3.connect(apply_database)) as connection, connection:
         connection.executescript("CREATE TABLE child(record_id INTEGER REFERENCES records(id) ON DELETE CASCADE); INSERT INTO child VALUES(1),(2),(5);")
     # Act
-    result = delete_sqlite3_duplicates(str(apply_database), "records", dry_run=False)
+    result = delete_sqlite3_duplicates(str(apply_database), "records", columns=["name", "value"], dry_run=False)
     with closing(sqlite3.connect(apply_database)) as connection:
         children = connection.execute("SELECT record_id FROM child ORDER BY record_id").fetchall()
     # Assert
@@ -192,7 +192,7 @@ def test_apply_preserves_negative_and_large_rowids(apply_database):
         connection.executescript("UPDATE records SET id=-5 WHERE id=1; UPDATE records SET id=9223372036854775800 WHERE id=2;")
     before = _apply_snapshot(apply_database)[1]
     # Act
-    result = delete_sqlite3_duplicates(str(apply_database), "records", dry_run=False)
+    result = delete_sqlite3_duplicates(str(apply_database), "records", columns=["name", "value"], dry_run=False)
     # Assert
     assert (result, [row[0] for row in _apply_snapshot(apply_database)[2]], _apply_snapshot(apply_database)[1]) == ((5, 2), [-5, 3, 4], before)
 
@@ -205,3 +205,61 @@ def test_apply_missing_database_keeps_file_absent(tmp_path, name):
     result = delete_sqlite3_duplicates(str(path), "records", dry_run=False)
     # Assert
     assert (result, path.exists()) == ((None, None), False)
+
+
+_SUBJ = "CREATE TABLE subj(name TEXT PRIMARY KEY, age INTEGER); INSERT INTO subj VALUES('ann',30),('bob',30),('cat',30),('dan',41);"
+_REC = "CREATE TABLE rec(id INTEGER PRIMARY KEY, ch TEXT, data BLOB, recorded_at TEXT); INSERT INTO rec VALUES(1,'c1',x'01','t1'),(2,'c1',x'02','t2'),(3,'c1',x'03','t3');"
+_REC_EQUAL = "CREATE TABLE rec(id INTEGER PRIMARY KEY, ch TEXT, data BLOB, recorded_at TEXT); INSERT INTO rec VALUES(1,'c1',x'01','t1'),(2,'c1',x'01','t1'),(3,'c2',x'01','t1');"
+
+
+def _make(path, script):
+    with closing(sqlite3.connect(path)) as connection:
+        connection.executescript(script)
+    return path
+
+
+def _table_rows(path, table):
+    with closing(sqlite3.connect(path)) as connection:
+        return connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+@pytest.mark.parametrize("script,table,named", [(_SUBJ, "subj", "name"), (_REC, "rec", "data, recorded_at")])
+def test_default_columns_refuse_rows_that_differ_in_a_left_out_column(tmp_path, dry_run, script, table, named):
+    # Arrange
+    path = _make(tmp_path / "differ.db", script)
+    before = _table_rows(path, table)
+    # Act
+    with pytest.raises(ValueError, match="left out of the comparison: " + named):
+        delete_sqlite3_duplicates(str(path), table, dry_run=dry_run)
+    # Assert
+    assert _table_rows(path, table) == before
+
+
+def test_default_columns_with_blob_refuse_rows_that_differ_in_a_timestamp(tmp_path):
+    # Arrange
+    path = _make(tmp_path / "blob.db", _REC.replace("x'02','t2'", "x'01','t2'"))
+    before = _table_rows(path, "rec")
+    # Act
+    with pytest.raises(ValueError, match="left out of the comparison: recorded_at"):
+        delete_sqlite3_duplicates(str(path), "rec", include_blob=True, dry_run=False)
+    # Assert
+    assert _table_rows(path, "rec") == before
+
+
+def test_named_columns_keep_deleting_on_exactly_these_columns(tmp_path):
+    # Arrange
+    path = _make(tmp_path / "named.db", _SUBJ)
+    # Act
+    result = delete_sqlite3_duplicates(str(path), "subj", columns=["age"], dry_run=False)
+    # Assert
+    assert (result, _table_rows(path, "subj")) == ((4, 2), [("ann", 30), ("dan", 41)])
+
+
+def test_default_columns_delete_rows_equal_outside_the_surrogate_key(tmp_path):
+    # Arrange
+    path = _make(tmp_path / "equal.db", _REC_EQUAL)
+    # Act
+    result = delete_sqlite3_duplicates(str(path), "rec", dry_run=False)
+    # Assert
+    assert (result, _table_rows(path, "rec")) == ((3, 1), [(1, "c1", b"\x01", "t1"), (3, "c2", b"\x01", "t1")])

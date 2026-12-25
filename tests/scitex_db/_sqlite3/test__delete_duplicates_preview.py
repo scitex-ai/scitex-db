@@ -44,8 +44,8 @@ def _preview_snapshot(path):
 
 @pytest.mark.parametrize(
     "options,expected",
-    [({},(5,2)),({"columns":["name","value"]},(5,2)),({"columns":"name"},(5,2)),
-     ({"include_blob":True},(5,1)),({"columns":["id"]},(5,0))],
+    [({"columns":["name","value"]},(5,2)),({"columns":"name"},(5,2)),
+     ({"columns":["id"]},(5,0))],
 )
 def test_preview_counts_match_sql_grouping(preview_database, options, expected):
     # Arrange
@@ -60,7 +60,7 @@ def test_preview_preserves_database_and_collateral_table(preview_database):
     # Arrange
     before = _preview_snapshot(preview_database)
     # Act
-    delete_sqlite3_duplicates(str(preview_database), "records")
+    delete_sqlite3_duplicates(str(preview_database), "records", columns=["name", "value"])
     # Assert
     assert _preview_snapshot(preview_database) == before
 
@@ -71,7 +71,7 @@ def test_preview_empty_table_reports_zero_counts(preview_database):
         connection.execute("DELETE FROM records")
         connection.commit()
     # Act
-    result = delete_sqlite3_duplicates(str(preview_database), "records")
+    result = delete_sqlite3_duplicates(str(preview_database), "records", columns=["name", "value"])
     # Assert
     assert result == (0, 0)
 
@@ -79,7 +79,7 @@ def test_preview_empty_table_reports_zero_counts(preview_database):
 def _legacy_preview(path):
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter("always", DeprecationWarning)
-        result = delete_duplicates(str(path), "records")
+        result = delete_duplicates(str(path), "records", columns=["name", "value"])
     return result, [w.category.__name__ for w in seen]
 
 
@@ -125,6 +125,6 @@ def test_preview_malformed_database_preserves_file(preview_database):
     preview_database.write_bytes(b"This is not a SQLite database.\n")
     before = preview_database.read_bytes()
     # Act
-    result = delete_sqlite3_duplicates(str(preview_database), "records")
+    result = delete_sqlite3_duplicates(str(preview_database), "records", columns=["name", "value"])
     # Assert
     assert (result, preview_database.read_bytes() == before) == ((None, None), True)
