@@ -14,6 +14,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `ValueError` for an existing table, and creates a missing one.
 - PostgreSQL `dataframe_to_sql`: a time column with a zone became `TIMESTAMP`
   and lost the zone. It is now `TIMESTAMPTZ`.
+- PostgreSQL `dataframe_to_sql`: float64 columns became `REAL`, which keeps about
+  seven digits, and int64 columns `INTEGER`, which refuses values above 2147483647.
+  They are now `DOUBLE PRECISION` and `BIGINT`; uint64 is `NUMERIC(20)`.
 
 ## [0.6.0] — 2026-12-25
 

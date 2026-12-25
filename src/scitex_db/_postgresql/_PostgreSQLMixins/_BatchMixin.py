@@ -101,11 +101,19 @@ class _BatchMixin(_BaseBatchMixin):
         self.insert_many(table, records)
 
     def _map_dtype_to_postgres(self, dtype) -> str:
+        """Column type that holds every value of the dtype without rounding."""
         dtype_str = str(dtype)
-        if "int" in dtype_str:
+        name = dtype_str.lower()  # "Int64" and "Float64" allow missing values
+        if name in ("int8", "int16", "int32", "uint8", "uint16"):
             return "INTEGER"
-        elif "float" in dtype_str:
+        elif name in ("int64", "uint32"):
+            return "BIGINT"
+        elif name == "uint64":
+            return "NUMERIC(20)"
+        elif name in ("float16", "float32"):
             return "REAL"
+        elif name == "float64":
+            return "DOUBLE PRECISION"
         elif isinstance(dtype, pd.DatetimeTZDtype):
             return "TIMESTAMPTZ"
         elif "datetime" in dtype_str:
