@@ -9,6 +9,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- PostgreSQL `transaction()`: every `execute()` and `executemany()` inside it was
+  committed at once, so a failure undid nothing. Now nothing is kept before the
+  end. `load_from_csv(if_exists="replace")` keeps the old rows when the import
+  fails. A second transaction inside an open one is refused, as on SQLite, and
+  a transaction with a failed statement raises instead of ending in silence.
 - `SQLite3(path, use_temp=True)`: the temporary copy missed the newest committed
   rows while another connection had the database open (they were still in the
   `-wal` file). The copy now holds every committed row.
