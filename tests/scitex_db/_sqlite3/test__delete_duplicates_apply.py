@@ -218,6 +218,15 @@ def _make(path, script):
     return path
 
 
+def _refusal(path, table, **options):
+    """Return the text of the ValueError raised by the deletion, or an empty string."""
+    try:
+        delete_sqlite3_duplicates(str(path), table, **options)
+    except ValueError as error:
+        return str(error)
+    return ""
+
+
 def _table_rows(path, table):
     with closing(sqlite3.connect(path)) as connection:
         return connection.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
@@ -230,10 +239,9 @@ def test_default_columns_refuse_rows_that_differ_in_a_left_out_column(tmp_path, 
     path = _make(tmp_path / "differ.db", script)
     before = _table_rows(path, table)
     # Act
-    with pytest.raises(ValueError, match="left out of the comparison: " + named):
-        delete_sqlite3_duplicates(str(path), table, dry_run=dry_run)
+    refusal = _refusal(path, table, dry_run=dry_run)
     # Assert
-    assert _table_rows(path, table) == before
+    assert ("left out of the comparison: " + named in refusal, _table_rows(path, table)) == (True, before)
 
 
 def test_default_columns_with_blob_refuse_rows_that_differ_in_a_timestamp(tmp_path):
@@ -241,10 +249,9 @@ def test_default_columns_with_blob_refuse_rows_that_differ_in_a_timestamp(tmp_pa
     path = _make(tmp_path / "blob.db", _REC.replace("x'02','t2'", "x'01','t2'"))
     before = _table_rows(path, "rec")
     # Act
-    with pytest.raises(ValueError, match="left out of the comparison: recorded_at"):
-        delete_sqlite3_duplicates(str(path), "rec", include_blob=True, dry_run=False)
+    refusal = _refusal(path, "rec", include_blob=True, dry_run=False)
     # Assert
-    assert _table_rows(path, "rec") == before
+    assert ("left out of the comparison: recorded_at" in refusal, _table_rows(path, "rec")) == (True, before)
 
 
 def test_named_columns_keep_deleting_on_exactly_these_columns(tmp_path):

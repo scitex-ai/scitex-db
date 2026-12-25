@@ -102,6 +102,15 @@ def test_predicate_that_cannot_be_evaluated_raises_and_writes_nothing(tmp_path, 
     assert (outcome, rows) == (("ValueError", None), [(1, 50, "seed")])
 
 
+def _refusal(call):
+    """Return the text of the ValueError raised by ``call``, or None."""
+    try:
+        call()
+    except ValueError as error:
+        return str(error)
+    return None
+
+
 def _seed_plain(path, script):
     with closing(sqlite3.connect(path)) as conn:
         conn.executescript(script)
@@ -113,11 +122,10 @@ def test_update_many_without_where_is_refused_and_changes_no_row(tmp_path):
     _seed_plain(path, "CREATE TABLE t(id INTEGER PRIMARY KEY, v INTEGER); INSERT INTO t VALUES(1,1),(2,2),(3,3);")
     # Act
     with SQLite3(str(path)) as db:
-        with pytest.raises(ValueError, match="requires a `where`"):
-            db.update_many("t", [{"id": 1, "v": 10}, {"id": 2, "v": 20}], columns=["v"])
+        refusal = _refusal(lambda: db.update_many("t", [{"id": 1, "v": 10}, {"id": 2, "v": 20}], columns=["v"]))
         rows = db.conn.execute("SELECT * FROM t ORDER BY id").fetchall()
     # Assert
-    assert rows == [(1, 1), (2, 2), (3, 3)]
+    assert ("requires a `where`" in (refusal or ""), rows) == (True, [(1, 1), (2, 2), (3, 3)])
 
 
 def test_update_many_with_where_updates_only_the_matching_rows(tmp_path):
@@ -140,11 +148,10 @@ def test_rows_with_different_keys_are_refused_and_nothing_is_written(tmp_path, m
     _seed_plain(path, "CREATE TABLE t(a INTEGER, b INTEGER DEFAULT 7);")
     # Act
     with SQLite3(str(path)) as db:
-        with pytest.raises(ValueError, match="same keys"):
-            getattr(db, method)("t", rows)
+        refusal = _refusal(lambda: getattr(db, method)("t", rows))
         stored = db.conn.execute("SELECT * FROM t").fetchall()
     # Assert
-    assert stored == []
+    assert ("same keys" in (refusal or ""), stored) == (True, [])
 
 
 @pytest.mark.parametrize("method", ["insert_many", "replace_many"])

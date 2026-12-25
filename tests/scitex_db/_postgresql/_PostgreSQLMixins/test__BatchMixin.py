@@ -174,14 +174,18 @@ def test_dataframe_to_sql_rejects_unknown_if_exists_value():
 def test_prepare_batch_parameters_refuses_records_with_different_keys(records):
     # Arrange
     mixin = _BatchMixin()
-    # Act / Assert
-    with pytest.raises(ValueError, match="same keys"):
+    # Act
+    ctx = pytest.raises(ValueError, match="same keys")
+    # Assert
+    with ctx:
         mixin._prepare_batch_parameters(records)
 
 
 def test_prepare_batch_parameters_refuses_a_batch_that_differs_from_the_statement():
     # Arrange
     mixin = _BatchMixin()
-    # Act / Assert
-    with pytest.raises(ValueError, match="same keys"):
+    # Act
+    ctx = pytest.raises(ValueError, match="same keys")
+    # Assert
+    with ctx:
         mixin._prepare_batch_parameters([{"b": 1}], ["a"])
