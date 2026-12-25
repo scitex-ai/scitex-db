@@ -9,9 +9,10 @@ __FILE__ = __file__
 __DIR__ = os.path.dirname(__FILE__)
 # ----------------------------------------
 
-import time
 import scitex_logging as slogging
 from typing import Any, Dict, List, Optional, Tuple
+
+from .._rebuild_table import quote, rebuild_table
 
 logger = slogging.getLogger(__name__)
 
@@ -120,100 +121,39 @@ class _ColumnMixin:
         progress_callback: Optional[callable] = None,
     ) -> bool:
         """Drop column by recreating the table (for older SQLite versions)."""
-        try:
-            cursor = self.cursor
-            # Start transaction
-            cursor.execute("BEGIN EXCLUSIVE TRANSACTION")
-            
-            # Get columns to keep
-            columns = self.get_column_info(table_name)
-            keep_columns = [col for col in columns if col["name"] != column_name]
-            
-            if not keep_columns:
-                raise ValueError("Cannot drop all columns from table")
-            
-            # Create column list for new table
-            column_names = [col["name"] for col in keep_columns]
-            column_defs = []
-            for col in keep_columns:
-                col_def = f"{col['name']} {col['type']}"
-                if col["notnull"]:
-                    col_def += " NOT NULL"
-                if col["default"] is not None:
-                    col_def += f" DEFAULT {col['default']}"
-                if col["pk"]:
-                    col_def += " PRIMARY KEY"
-                column_defs.append(col_def)
-            
-            # Get row count for progress
-            cursor.execute(f"SELECT COUNT(*) FROM {table_name}")
-            total_rows = cursor.fetchone()[0]
-            
+        keep = [
+            col["name"]
+            for col in self.get_column_info(table_name)
+            if col["name"] != column_name
+        ]
+        self._rebuild(table_name, keep, progress_callback)
+        logger.info(f"Dropped column {column_name} from {table_name} (recreate)")
+        return True
+
+    def _rebuild(
+        self,
+        table_name: str,
+        column_names: List[str],
+        progress_callback: Optional[callable] = None,
+    ) -> None:
+        """Recreate the table with these columns, constraints and indexes kept."""
+        with self.lock:
+            self._leave_implicit_transaction()
+            rows = self.conn.execute(
+                f"SELECT COUNT(*) FROM {quote(table_name)}"
+            ).fetchone()[0]
             if progress_callback:
-                progress_callback(0, total_rows, "Creating temporary table")
-            
-            # Create temporary table
-            temp_table = f"{table_name}_temp_{int(time.time())}"
-            cursor.execute(f"""
-                CREATE TABLE {temp_table} (
-                    {', '.join(column_defs)}
-                )
-            """)
-            
-            # Copy data in batches for progress reporting
-            batch_size = 10000
-            offset = 0
-            
-            while offset < total_rows:
-                cursor.execute(f"""
-                    INSERT INTO {temp_table} ({', '.join(column_names)})
-                    SELECT {', '.join(column_names)}
-                    FROM {table_name}
-                    LIMIT {batch_size} OFFSET {offset}
-                """)
-                
-                offset += batch_size
-                if progress_callback:
-                    progress_callback(min(offset, total_rows), total_rows, "Copying data")
-            
-            # Get indexes, triggers, and views
-            cursor.execute(f"""
-                SELECT sql FROM sqlite_master
-                WHERE type IN ('index', 'trigger', 'view')
-                AND tbl_name = '{table_name}'
-                AND sql IS NOT NULL
-            """)
-            dependencies = cursor.fetchall()
-            
-            # Drop old table
-            cursor.execute(f"DROP TABLE {table_name}")
-            
-            # Rename temp table
-            cursor.execute(f"ALTER TABLE {temp_table} RENAME TO {table_name}")
-            
-            # Recreate indexes, triggers, and views
-            for dep in dependencies:
-                sql = dep[0]
-                # Skip if it references the dropped column
-                if column_name not in sql:
-                    try:
-                        cursor.execute(sql)
-                    except Exception as e:
-                        logger.warning(f"Could not recreate dependency: {e}")
-            
-            # Commit transaction
+                progress_callback(0, rows, "Copying data")
+            rebuild_table(self.conn, table_name, column_names)
+            if progress_callback:
+                progress_callback(rows, rows, "Complete")
+
+    def _leave_implicit_transaction(self) -> None:
+        """Commit a pending single write; refuse inside the caller's transaction."""
+        if self._in_explicit_transaction():
+            raise RuntimeError("commit or roll back the open transaction first")
+        if self.conn.in_transaction:
             self.conn.commit()
-            
-            if progress_callback:
-                progress_callback(total_rows, total_rows, "Complete")
-            
-            logger.info(f"Dropped column {column_name} from {table_name} (recreate)")
-            return True
-            
-        except Exception as e:
-            self.conn.rollback()
-            logger.error(f"Table recreation failed: {e}")
-            return False
     
     # ----------------------------------------
     # RENAME Operations
@@ -281,7 +221,7 @@ class _ColumnMixin:
         Similar to pandas: df = df[['col3', 'col1', 'col2']]
         
         SQLite doesn't support column reordering directly, so this always
-        requires table recreation.
+        requires table recreation. Constraints, indexes and triggers are kept.
         
         Args:
             table_name: Name of the table
@@ -305,49 +245,11 @@ class _ColumnMixin:
                     logger.error(f"Unknown columns in order: {extra}")
                 return False
             
-            # Create column map
-            column_map = {col["name"]: col for col in current_columns}
-            
-            cursor = self.cursor
-            cursor.execute("BEGIN EXCLUSIVE TRANSACTION")
-            
-            # Build new table definition with reordered columns
-            column_defs = []
-            for col_name in column_order:
-                col = column_map[col_name]
-                col_def = f"{col['name']} {col['type']}"
-                if col["notnull"]:
-                    col_def += " NOT NULL"
-                if col["default"] is not None:
-                    col_def += f" DEFAULT {col['default']}"
-                if col["pk"]:
-                    col_def += " PRIMARY KEY"
-                column_defs.append(col_def)
-            
-            # Create temp table with new column order
-            temp_table = f"{table_name}_reorder_{int(time.time())}"
-            cursor.execute(f"""
-                CREATE TABLE {temp_table} (
-                    {', '.join(column_defs)}
-                )
-            """)
-            
-            # Copy data
-            cursor.execute(f"""
-                INSERT INTO {temp_table} ({', '.join(column_order)})
-                SELECT {', '.join(column_order)} FROM {table_name}
-            """)
-            
-            # Swap tables
-            cursor.execute(f"DROP TABLE {table_name}")
-            cursor.execute(f"ALTER TABLE {temp_table} RENAME TO {table_name}")
-            
-            self.conn.commit()
+            self._rebuild(table_name, column_order, progress_callback)
             logger.info(f"Reordered columns in {table_name}")
             return True
             
         except Exception as e:
-            self.conn.rollback()
             logger.error(f"Failed to reorder columns: {e}")
             return False
     
@@ -469,8 +371,8 @@ class _ColumnMixin:
     ) -> bool:
         """Drop multiple columns efficiently in one operation.
         
-        More efficient than dropping columns one by one as it only
-        recreates the table once.
+        All of them are dropped, or none. A column that a constraint, an
+        index, a trigger or a view uses is refused.
         
         Args:
             table_name: Name of the table
@@ -491,56 +393,33 @@ class _ColumnMixin:
             if len(column_names) == 1 and self.supports_drop_column():
                 return self.drop_column(table_name, column_names[0])
             
-            # Otherwise recreate table without the columns
-            cursor = self.cursor
-            cursor.execute("BEGIN EXCLUSIVE TRANSACTION")
-            
-            # Get columns to keep
-            columns = self.get_column_info(table_name)
-            keep_columns = [
-                col for col in columns if col["name"] not in column_names
+            keep = [
+                col["name"]
+                for col in self.get_column_info(table_name)
+                if col["name"] not in column_names
             ]
-            
-            if not keep_columns:
-                raise ValueError("Cannot drop all columns from table")
-            
-            # Create column definitions
-            column_names_keep = [col["name"] for col in keep_columns]
-            column_defs = []
-            for col in keep_columns:
-                col_def = f"{col['name']} {col['type']}"
-                if col["notnull"]:
-                    col_def += " NOT NULL"
-                if col["default"] is not None:
-                    col_def += f" DEFAULT {col['default']}"
-                if col["pk"]:
-                    col_def += " PRIMARY KEY"
-                column_defs.append(col_def)
-            
-            # Create temp table
-            temp_table = f"{table_name}_drop_{int(time.time())}"
-            cursor.execute(f"""
-                CREATE TABLE {temp_table} (
-                    {', '.join(column_defs)}
-                )
-            """)
-            
-            # Copy data
-            cursor.execute(f"""
-                INSERT INTO {temp_table} ({', '.join(column_names_keep)})
-                SELECT {', '.join(column_names_keep)} FROM {table_name}
-            """)
-            
-            # Swap tables
-            cursor.execute(f"DROP TABLE {table_name}")
-            cursor.execute(f"ALTER TABLE {temp_table} RENAME TO {table_name}")
-            
-            self.conn.commit()
+            if self.supports_drop_column():
+                # SQLite itself refuses a column that a constraint, an index,
+                # a trigger or a view uses.
+                with self.lock:
+                    self._leave_implicit_transaction()
+                    self.conn.execute("BEGIN")
+                    try:
+                        for name in column_names:
+                            self.conn.execute(
+                                f"ALTER TABLE {quote(table_name)}"
+                                f" DROP COLUMN {quote(name)}"
+                            )
+                        self.conn.commit()
+                    except BaseException:
+                        self.conn.rollback()
+                        raise
+            else:
+                self._rebuild(table_name, keep, progress_callback)
             logger.info(f"Dropped {len(column_names)} columns from {table_name}")
             return True
             
         except Exception as e:
-            self.conn.rollback()
             logger.error(f"Failed to drop multiple columns: {e}")
             return False
 

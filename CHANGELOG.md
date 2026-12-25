@@ -7,6 +7,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `reorder_columns()`, `sort_columns()`, `drop_columns()` and `drop_column(force_recreate=True)`
+  on SQLite keep UNIQUE, CHECK, COLLATE, REFERENCES, AUTOINCREMENT, generated columns, indexes and
+  triggers. Before, they returned `True` and the new table had lost them, so rows that the table
+  had refused were accepted.
+- These functions work with column names that need quotes, and no longer roll back the writes of
+  an open transaction: inside one they change nothing and return `False`.
+
+### Changed
+
+- A column that a constraint, an index or a trigger uses is not dropped by `drop_columns()` and
+  `drop_column(force_recreate=True)`; they return `False`, as `drop_column()` already did.
+
 ## [0.5.0] — 2026-12-25
 
 ### Added
