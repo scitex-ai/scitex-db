@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from typing import List, Optional, Tuple
+from typing import List, Optional, Set, Tuple
 
 _TOKEN = re.compile(
     r"""(?P<comment>--[^\n]*|/\*.*?(?:\*/|\Z))
@@ -35,6 +35,20 @@ def _unquote(definition: str) -> str:
         end = text[-1]
         return text[1:-1].replace(end * 2, end) if end != "]" else text[1:-1]
     return re.match(r"[^\s(,]+", definition).group()
+
+
+def clauses(definition: str) -> Set[str]:
+    """Return the keywords of a definition, in upper case.
+
+    Quoted text and anything in brackets is left out, so a column called
+    "check" or a default like 'references' is not taken for a keyword.
+    """
+    words, depth = "", 0
+    for token in _TOKEN.finditer(definition):
+        other = token.group("other")
+        depth += (other == "(") - (other == ")")
+        words += other if other and depth == 0 and other != ")" else " "
+    return set(words.upper().split())
 
 
 def split_create_table(sql: str) -> Tuple[List[Tuple[str, str]], List[str], str]:
