@@ -65,6 +65,8 @@ This does not establish PostgreSQL error parity or change SQL construction.
 input rows, without batch INSERT/REPLACE. A `where` that cannot be
 evaluated for a row raises `ValueError` and writes nothing.
 These and `update_many` return `None` for an empty list if the table exists.
+`update_many` raises `ValueError` for rows without a `where`.
+`insert_many`/`replace_many` raise `ValueError` if rows have different keys.
 All need a positive, non-bool integer `batch_size`; others are refused before
 SQL or transaction entry.
 Transaction policy is unchanged; atomicity is not guaranteed.
@@ -146,7 +148,11 @@ With the default `verbose=True`, it also logs a human-readable summary.
 
 `delete_sqlite3_duplicates(path, table_name, ...)` previews read-only by default
 and returns `(total_rows, duplicate_rows)`. Writing requires explicit
-`dry_run=False`; failures log and return `(None, None)`. The deprecated
+`dry_run=False`; failures log and return `(None, None)`. With the default
+`columns="all"`, preview and apply raise `NotDuplicatesError` (a `ValueError`)
+when rows that match in the compared columns differ in a left-out column other
+than a surrogate `INTEGER PRIMARY KEY`; columns given by name are used as
+given. The deprecated
 `delete_duplicates` alias emits `DeprecationWarning` and forwards the same
 arguments. It is not a backend-agnostic deduplication API.
 
