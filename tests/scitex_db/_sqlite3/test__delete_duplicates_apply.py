@@ -4,7 +4,7 @@ from contextlib import closing
 
 import pytest
 
-from scitex_db import delete_sqlite3_duplicates
+from scitex_db import NotDuplicatesError, delete_sqlite3_duplicates
 
 
 @pytest.fixture(params=["apply.db", "apply?#%3f 日本語.db"])
@@ -222,7 +222,7 @@ def _refusal(path, table, **options):
     """Return the text of the ValueError raised by the deletion, or an empty string."""
     try:
         delete_sqlite3_duplicates(str(path), table, **options)
-    except ValueError as error:
+    except NotDuplicatesError as error:
         return str(error)
     return ""
 
@@ -270,3 +270,33 @@ def test_default_columns_delete_rows_equal_outside_the_surrogate_key(tmp_path):
     result = delete_sqlite3_duplicates(str(path), "rec", dry_run=False)
     # Assert
     assert (result, _table_rows(path, "rec")) == ((3, 1), [(1, "c1", b"\x01", "t1"), (3, "c2", b"\x01", "t1")])
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+@pytest.mark.parametrize(
+    "definition, rows, omitted",
+    [
+        ("id INTEGER PRIMARY KEY DESC, ch TEXT", "(1,'c1'),(2,'c1')", "id"),
+        (
+            "id INTEGER PRIMARY KEY, ch TEXT, recorded_at TEXT COLLATE NOCASE",
+            "(1,'c1','am'),(2,'c1','AM')",
+            "recorded_at",
+        ),
+        (
+            "id INTEGER PRIMARY KEY, ch TEXT, tag AS ('rec-' || id)",
+            "(1,'c1'),(2,'c1')",
+            "tag",
+        ),
+    ],
+)
+def test_default_columns_protect_distinct_recordings(tmp_path, dry_run, definition, rows, omitted):
+    # Arrange
+    path = _make(
+        tmp_path / "rec.db",
+        f"CREATE TABLE rec({definition}); INSERT INTO rec VALUES {rows};",
+    )
+    before = _table_rows(path, "rec")
+    # Act
+    refusal = _refusal(path, "rec", dry_run=dry_run)
+    # Assert
+    assert (omitted in refusal, _table_rows(path, "rec")) == (True, before)

@@ -209,8 +209,9 @@ class _QueryMixin:
                 self._transaction_is_explicit = in_transaction = True
             if self.autocommit and not in_transaction:
                 self.conn.commit()
-                self.cursor.execute("PRAGMA wal_checkpoint(PASSIVE)")
-                # self.cursor.execute("PRAGMA wal_checkpoint(FULL)")
+                # A checkpoint on this cursor would replace the query results.
+                if self.cursor.description is None:
+                    self.conn.execute("PRAGMA wal_checkpoint(PASSIVE)")
             if is_write:
                 fire_post_save(self.db_path, query, parameters)
             else:

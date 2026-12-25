@@ -213,9 +213,10 @@ def test_numpy_integer_finds_the_row_through_a_named_parameter(table):
     assert found == [("found",)]
 
 
-def test_save_array_with_where_updates_the_selected_row(arrays):
+@pytest.mark.parametrize("autocommit", [False, True])
+def test_save_array_with_where_updates_the_selected_row(arrays, autocommit):
     # Arrange
-    with SQLite3(arrays) as db:
+    with SQLite3(arrays, autocommit=autocommit) as db:
         # Act
         db.save_array("a", np.arange(2.0), where="name = 'x'", verbose=False)
     # Assert
@@ -232,11 +233,12 @@ def test_save_array_with_several_ids_updates_each_row(arrays):
 
 
 @pytest.mark.parametrize("selection", [{"ids": 77}, {"ids": [1, 77]}, {"ids": []}, {"where": "name = 'q'"}])
-def test_save_array_refuses_a_selection_without_a_row(arrays, selection):
+@pytest.mark.parametrize("autocommit", [False, True])
+def test_save_array_refuses_a_selection_without_a_row(arrays, selection, autocommit):
     # Arrange
     before = _read(arrays, "SELECT * FROM a")
     # Act
-    with SQLite3(arrays) as db:
+    with SQLite3(arrays, autocommit=autocommit) as db:
         refusal = _refusal(
             ValueError,
             lambda: db.save_array("a", np.arange(2.0), verbose=False, **selection),

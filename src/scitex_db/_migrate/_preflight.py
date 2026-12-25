@@ -71,11 +71,13 @@ class TablePreflight:
     #: `blockers`. Reported either way, because a silently dropped default is
     #: indistinguishable from one nobody had.
     undefaulted: tuple[tuple[str, str], ...] = ()
+    null_key_columns: tuple[str, ...] = ()
 
     @property
     def ok(self) -> bool:
         return (
             not self.unstorable
+            and not self.null_key_columns
             and not self.nul_columns
             and not self.blocking_defaults
             and bool(self.key_columns)
@@ -118,6 +120,11 @@ class TablePreflight:
                 "no primary key: rows cannot be paired for verification, and a "
                 "batched read has no stable order. Choose a unique key "
                 "explicitly rather than letting one be invented."
+            )
+        if self.null_key_columns:
+            reasons.append(
+                f"Primary key column(s) {list(self.null_key_columns)} contain NULL. "
+                "PostgreSQL requires a value in every primary key column."
             )
         if self.unstorable:
             reasons.append(
@@ -300,7 +307,8 @@ def preflight(
         for table in tables_to_migrate(plan):
             columns = read_columns(conn, table)
             keys = primary_key_columns(columns)
-            bad = unstorable_columns(table, columns, stored_types(conn, table, columns))
+            types = stored_types(conn, table, columns)
+            bad = unstorable_columns(table, columns, types)
             nul = nul_findings(conn, table, columns, keys)
             # A NUL column stops being a blocker only when EVERY affected row
             # has a declared escape. Partial coverage must still block: the
@@ -318,6 +326,7 @@ def preflight(
                     table=table,
                     columns=columns,
                     key_columns=keys,
+                    null_key_columns=tuple(k for k in keys if "null" in types[k]),
                     row_count=int(count),
                     unstorable=bad,
                     ddl=create_table_ddl(table, columns),

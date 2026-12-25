@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Iterator, Sequence
 
 from .._sqlite3._rebuild_table import clauses, split_create_table
+from .._sqlite3._rowid import rowid_alias
 from ._ddl import Column
 
 __all__ = [
@@ -235,13 +236,7 @@ def read_columns(conn: sqlite3.Connection, table: str) -> tuple[Column, ...]:
             f"failing, so this is a missing table and not a table without "
             f"columns)."
         )
-    # A rowid alias is EXACTLY `INTEGER PRIMARY KEY` on a non-composite key,
-    # and the spelling is load-bearing: `INT PRIMARY KEY` and `BIGINT PRIMARY
-    # KEY` are NOT aliases, and a composite key never is. SQLite auto-assigns
-    # only the alias, so this test decides whether the destination needs an
-    # identity -- get it wrong in the permissive direction and the migration
-    # invents an identity the source never had.
-    pk_count = sum(1 for r in rows if r["pk"])
+    alias = rowid_alias(conn, table, rows)
     return tuple(
         Column(
             name=r["name"],
@@ -249,11 +244,7 @@ def read_columns(conn: sqlite3.Connection, table: str) -> tuple[Column, ...]:
             not_null=bool(r["notnull"]),
             primary_key=bool(r["pk"]),
             default_expr=r["dflt_value"],
-            rowid_alias=(
-                bool(r["pk"])
-                and pk_count == 1
-                and (r["type"] or "").strip().upper() == "INTEGER"
-            ),
+            rowid_alias=r["name"] == alias,
         )
         for r in rows
     )
@@ -412,16 +403,9 @@ def read_rows(
 ) -> Iterator[dict[str, Any]]:
     """Stream ``table``'s rows as dicts, in a stable key order.
 
-    Batched by keyset rather than ``LIMIT/OFFSET``: OFFSET makes the engine walk
-    and discard the rows it skips, so paging a large table costs O(n^2) reads,
-    and any concurrent insert shifts every subsequent page. Ordering by the key
-    and asking for "the next batch after this key" is stable under insertion and
-    linear in the table size.
-
-    Requires ``key_columns`` for exactly that reason -- there is no unordered
-    mode, because an unordered batched read can return one row twice and skip
-    another, yielding a destination with the correct row count and the wrong
-    contents.
+    Fetch batches from one ordered cursor. SQLite permits NULL components
+    in some primary keys, so resuming with a greater-than comparison against
+    the last key of a batch can silently skip the rest of the table.
     """
     if not key_columns:
         raise IntrospectionError(
@@ -438,34 +422,13 @@ def read_rows(
 
     select = ", ".join(f'"{c}"' for c in columns)
     order = ", ".join(f'"{k}"' for k in key_columns)
-    keys = ", ".join(f'"{k}"' for k in key_columns)
-    placeholders = ", ".join("?" for _ in key_columns)
-
-    last: tuple[Any, ...] | None = None
-    while True:
-        if last is None:
-            sql = f'SELECT {select} FROM "{table}" ORDER BY {order} LIMIT ?'
-            params: tuple[Any, ...] = (batch_size,)
-        else:
-            # Row-value comparison gives a correct multi-column keyset boundary;
-            # comparing columns one at a time would either skip or repeat rows
-            # that share a leading key component.
-            sql = (
-                f'SELECT {select} FROM "{table}" '
-                f"WHERE ({keys}) > ({placeholders}) "
-                f"ORDER BY {order} LIMIT ?"
-            )
-            params = (*last, batch_size)
-
-        rows = conn.execute(sql, params).fetchall()
-        if not rows:
-            return
-        for row in rows:
-            yield dict(row)
-        if len(rows) < batch_size:
-            return
-        final = rows[-1]
-        last = tuple(final[k] for k in key_columns)
+    cursor = conn.execute(f'SELECT {select} FROM "{table}" ORDER BY {order}')
+    try:
+        while rows := cursor.fetchmany(batch_size):
+            for row in rows:
+                yield dict(row)
+    finally:
+        cursor.close()
 
 
 # EOF

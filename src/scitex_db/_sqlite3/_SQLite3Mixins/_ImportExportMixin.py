@@ -54,7 +54,12 @@ def _values_for(column: pd.Series, affinity: str) -> pd.Series:
         return column
     column = column.where(~column.isin(_MISSING_NUMBER), None)
     if affinity == "NONE":
-        return column.map(_parse_untyped, na_action="ignore")
+        # Series.map infers float64 for integers alongside missing fields.
+        return pd.Series(
+            [_parse_untyped(field) for field in column],
+            index=column.index,
+            dtype=object,
+        )
     # SQLite itself turns the text of a number into INTEGER or REAL, exactly.
     return column.map(lambda field: _BOOLEANS.get(field, field), na_action="ignore")
 

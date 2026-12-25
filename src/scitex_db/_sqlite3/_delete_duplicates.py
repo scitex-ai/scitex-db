@@ -18,6 +18,8 @@ from typing import List, Optional, Tuple, Union
 import pandas as pd
 import scitex_logging as slogging
 
+from ._rowid import rowid_alias
+
 log = slogging.getLogger(__name__)
 
 """
@@ -132,6 +134,21 @@ def _quote_identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
+def _left_out_columns(
+    cursor: sqlite3.Cursor, table_name: str, compared: List[str]
+) -> List[str]:
+    """Include generated columns and exempt only a true rowid alias."""
+    table_sql = _quote_identifier(table_name)
+    table_info = cursor.execute(f"PRAGMA table_xinfo({table_sql})").fetchall()
+    if not table_info:
+        # Without the columns nothing can be compared: never pass unchecked.
+        raise ValueError(f"Cannot read the columns of table {table_name!r}")
+    surrogate = rowid_alias(cursor.connection, table_name, table_info)
+    return [
+        col[1] for col in table_info if col[1] not in compared and col[1] != surrogate
+    ]
+
+
 def _refuse_rows_that_differ_elsewhere(
     cursor: sqlite3.Cursor, table_name: str, columns: List[str]
 ) -> None:
@@ -146,28 +163,14 @@ def _refuse_rows_that_differ_elsewhere(
     if not columns:
         return
     table_sql = _quote_identifier(table_name)
-    table_info = cursor.execute(f"PRAGMA table_info({table_sql})").fetchall()
-    if not table_info:
-        # Without the columns nothing can be compared: never pass unchecked.
-        raise ValueError(f"Cannot read the columns of table {table_name!r}")
-    primary_key = [col for col in table_info if col[5]]
-    surrogate = (
-        primary_key[0][1]
-        if len(primary_key) == 1
-        and (primary_key[0][2] or "").strip().upper() == "INTEGER"
-        else None
-    )
-    left_out = [
-        col[1] for col in table_info if col[1] not in columns and col[1] != surrogate
-    ]
     group_columns = ", ".join(_quote_identifier(col) for col in columns)
     differing = []
-    for column in left_out:
+    for column in _left_out_columns(cursor, table_name, columns):
         column_sql = _quote_identifier(column)
         # More than one value, or NULL beside a value, within one group.
         found = cursor.execute(
             f"SELECT 1 FROM {table_sql} GROUP BY {group_columns} "
-            f"HAVING COUNT(DISTINCT {column_sql}) > 1 "
+            f"HAVING COUNT(DISTINCT {column_sql} COLLATE BINARY) > 1 "
             f"OR (COUNT({column_sql}) > 0 AND COUNT({column_sql}) < COUNT(*)) "
             "LIMIT 1"
         ).fetchone()
@@ -336,7 +339,7 @@ def delete_sqlite3_duplicates(
             ).fetchone()
             if not target or target[0] != "table" or table_name.lower().startswith("sqlite_"):
                 raise ValueError("Apply requires an application table with a native ROWID")
-            table_info = cursor.execute(f"PRAGMA table_info({table_sql})").fetchall()
+            table_info = cursor.execute(f"PRAGMA table_xinfo({table_sql})").fetchall()
             ascii_case = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
             available = {column[1].translate(ascii_case): column[1] for column in table_info}
             if not columns or any(column.translate(ascii_case) not in available for column in columns):
