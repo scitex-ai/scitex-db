@@ -11,15 +11,20 @@ database, no mocks (STX-NM* / TQ001/TQ002/TQ003/TQ007 clean).
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
 # Skip the entire module if psycopg2 is not importable: the
 # _PostgreSQLMixins package __init__ pulls in _BlobMixin which `import
 # psycopg2` at module load.
-pytest.importorskip("psycopg2")
+psycopg2 = pytest.importorskip("psycopg2")
 
 from scitex_db._postgresql._PostgreSQLMixins._BatchMixin import _BatchMixin
+from scitex_db._postgresql._PostgreSQLMixins._ConnectionMixin import _ConnectionMixin
 
 # ----------------------------------------------------------------------------
 # _prepare_insert_query — pure SQL string builder
@@ -189,3 +194,124 @@ def test_prepare_batch_parameters_refuses_a_batch_that_differs_from_the_statemen
     # Assert
     with ctx:
         mixin._prepare_batch_parameters([{"b": 1}], ["a"])
+
+
+# ----------------------------------------------------------------------------
+# dataframe_to_sql against a real, throw-away PostgreSQL server
+# ----------------------------------------------------------------------------
+
+
+def _server_programs():
+    """Folder with initdb and pg_ctl, or None."""
+    found = shutil.which("initdb")
+    folders = [Path(found).parent] if found else []
+    folders += sorted(Path("/usr/lib/postgresql").glob("*/bin"), reverse=True)
+    for folder in folders:
+        if (folder / "initdb").exists() and (folder / "pg_ctl").exists():
+            return folder
+    return None
+
+
+class _Database(_BatchMixin, _ConnectionMixin):
+    """The two parts under test, on a connection made by the fixture."""
+
+    def __init__(self, connection):
+        self.conn = connection
+        self.cursor = connection.cursor()
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    programs = _server_programs()
+    if programs is None:
+        pytest.skip("no PostgreSQL server programs")
+    root = tmp_path_factory.mktemp("pg")
+    data = root / "data"
+    # A socket path has a length limit, so the socket goes to a short folder.
+    socket = Path(subprocess.check_output(["mktemp", "-d", "/tmp/pgXXXXXX"], text=True).strip())
+    subprocess.run(
+        [programs / "initdb", "-D", data, "-U", "tester", "-A", "trust", "--no-sync"],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        [programs / "pg_ctl", "-D", data, "-w", "-l", root / "log"]
+        + ["-o", f"-k {socket} -c listen_addresses='' -c fsync=off", "start"],
+        check=True,
+        capture_output=True,
+    )
+    yield str(socket)
+    subprocess.run(
+        [programs / "pg_ctl", "-D", data, "-m", "immediate", "stop"],
+        check=True,
+        capture_output=True,
+    )
+    shutil.rmtree(socket, ignore_errors=True)
+
+
+@pytest.fixture
+def database(server):
+    connection = psycopg2.connect(host=server, user="tester", dbname="postgres")
+    connection.cursor().execute("DROP TABLE IF EXISTS t")
+    connection.commit()
+    yield _Database(connection)
+    connection.close()
+
+
+def _rows(database, query="SELECT count(*) FROM t"):
+    database.conn.rollback()
+    database.cursor.execute(query)
+    return database.cursor.fetchone()[0]
+
+
+FRAME = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
+
+
+def test_default_creates_a_missing_table(database):
+    # Arrange
+    frame = FRAME
+    # Act
+    database.dataframe_to_sql(frame, "t")
+    # Assert
+    assert _rows(database) == 2
+
+
+def test_default_refuses_an_existing_table(database):
+    # Arrange
+    database.dataframe_to_sql(FRAME, "t", if_exists="replace")
+    # Act
+    call = lambda: database.dataframe_to_sql(FRAME, "t")
+    # Assert
+    with pytest.raises(ValueError, match="already exists"):
+        call()
+
+
+def test_refused_call_adds_no_rows(database):
+    # Arrange
+    database.dataframe_to_sql(FRAME, "t", if_exists="replace")
+    # Act
+    try:
+        database.dataframe_to_sql(FRAME, "t")
+    except ValueError:
+        pass
+    # Assert
+    assert _rows(database) == 2
+
+
+def test_append_adds_rows_to_an_existing_table(database):
+    # Arrange
+    database.dataframe_to_sql(FRAME, "t", if_exists="replace")
+    # Act
+    database.dataframe_to_sql(FRAME, "t", if_exists="append")
+    # Assert
+    assert _rows(database) == 4
+
+
+def test_time_with_zone_comes_back_as_the_same_instant(database):
+    # Arrange
+    instant = pd.Timestamp("2026-12-25 20:00", tz="Asia/Tokyo")
+    database.execute("SET SESSION TIME ZONE 'Asia/Tokyo'")
+    # Act
+    database.dataframe_to_sql(pd.DataFrame({"at": [instant]}), "t", if_exists="replace")
+    # Assert
+    assert _rows(database, "SELECT extract(epoch FROM at) FROM t") == instant.timestamp()
