@@ -106,24 +106,24 @@ def test_prepare_batch_parameters_orders_values_by_first_record_keys():
 # ----------------------------------------------------------------------------
 
 
-def test_map_dtype_to_postgres_returns_integer_for_int_dtype():
+def test_map_dtype_to_postgres_returns_bigint_for_int64_dtype():
     # Arrange
     mixin = _BatchMixin()
     dtype = pd.Series([1, 2, 3]).dtype
     # Act
     mapped = mixin._map_dtype_to_postgres(dtype)
     # Assert
-    assert mapped == "INTEGER"
+    assert mapped == "BIGINT"
 
 
-def test_map_dtype_to_postgres_returns_real_for_float_dtype():
+def test_map_dtype_to_postgres_returns_double_precision_for_float64_dtype():
     # Arrange
     mixin = _BatchMixin()
     dtype = pd.Series([1.0, 2.5]).dtype
     # Act
     mapped = mixin._map_dtype_to_postgres(dtype)
     # Assert
-    assert mapped == "REAL"
+    assert mapped == "DOUBLE PRECISION"
 
 
 def test_map_dtype_to_postgres_returns_timestamp_for_datetime_dtype():
@@ -315,3 +315,24 @@ def test_time_with_zone_comes_back_as_the_same_instant(database):
     database.dataframe_to_sql(pd.DataFrame({"at": [instant]}), "t", if_exists="replace")
     # Assert
     assert _rows(database, "SELECT extract(epoch FROM at) FROM t") == instant.timestamp()
+
+
+@pytest.mark.parametrize(
+    "dtype, value",
+    [
+        ("int64", 9007199254740993),
+        ("Int64", 9007199254740993),
+        ("uint32", 4294967295),
+        ("uint64", 18446744073709551615),
+        ("int32", -2147483648),
+        ("float64", 1766643912.123),
+        ("float32", 0.5),
+    ],
+)
+def test_number_comes_back_unchanged(database, dtype, value):
+    # Arrange
+    frame = pd.DataFrame({"a": pd.Series([value], dtype=dtype)})
+    # Act
+    database.dataframe_to_sql(frame, "t", if_exists="replace")
+    # Assert
+    assert _rows(database, "SELECT a FROM t") == value
