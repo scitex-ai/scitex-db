@@ -9,6 +9,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `SQLite3(path, use_temp=True)`: the temporary copy missed the newest committed
+  rows while another connection had the database open (they were still in the
+  `-wal` file). The copy now holds every committed row.
 - PostgreSQL `dataframe_to_sql`: the default `if_exists="fail"` never looked
   whether the table exists, so a second call doubled the rows. It now raises
   `ValueError` for an existing table, and creates a missing one.

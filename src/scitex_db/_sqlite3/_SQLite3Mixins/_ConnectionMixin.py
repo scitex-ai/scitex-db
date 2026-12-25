@@ -63,16 +63,39 @@ class _ConnectionMixin:
         self.close()
 
     def _create_temp_copy(self, db_path: str) -> str:
-        """Copy to a unique owned file; this is not a live SQLite snapshot."""
+        """Copy every committed row to a unique owned file."""
         descriptor, temp_path = tempfile.mkstemp(prefix="scitex-db-", suffix=".db")
         os.close(descriptor)
         try:
-            shutil.copy2(db_path, temp_path)
+            self._copy_committed(db_path, temp_path)
         except BaseException:
             os.remove(temp_path)
             raise
         self.temp_path = temp_path
         return self.temp_path
+
+    def _copy_committed(self, db_path: str, temp_path: str) -> None:
+        """Copy one consistent state of the database, the WAL file included."""
+        with open(db_path, "rb") as source_file:  # OSError when it cannot be read
+            header = source_file.read(20)
+        is_wal = header[18:20] == b"\x02\x02"
+        if not header or (is_wal and not os.path.exists(f"{db_path}-wal")):
+            # Empty, or closed properly: the main file is complete. Opening it
+            # with SQLite would leave -wal and -shm files beside the source.
+            shutil.copyfile(db_path, temp_path)
+            return
+        filename = quote(os.path.abspath(db_path), safe="/:")
+        timeout = getattr(self, "timeout", 60.0)
+        source = sqlite3.connect(f"file:{filename}?mode=ro", uri=True, timeout=timeout)
+        target = sqlite3.connect(temp_path)
+        try:
+            # Hold a read lock first: backup() alone waits for ever on a locked source.
+            source.execute("BEGIN")
+            source.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            source.backup(target)
+        finally:
+            target.close()
+            source.close()
 
     def connect(
         self,

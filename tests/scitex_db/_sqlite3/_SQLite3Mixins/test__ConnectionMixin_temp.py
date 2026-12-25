@@ -196,3 +196,63 @@ def test_readonly_temporary_copy_refuses_writes_preserves_original_and_cleans_it
         during,
         set(copy_directory.iterdir()),
     ) == (True, False, original, [(42,)], [(42,)], entries)
+
+
+@pytest.fixture
+def open_writer(tmp_path):
+    """A WAL database whose newest committed row is not in the main file yet."""
+    source = tmp_path / "live.db"
+    with closing(sqlite3.connect(source)) as conn:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("CREATE TABLE signal(sample INTEGER)")
+        conn.execute("INSERT INTO signal VALUES (42)")
+        conn.commit()
+        yield source, conn
+
+
+def test_copy_holds_the_rows_committed_by_an_open_connection(open_writer):
+    # Arrange
+    source, _ = open_writer
+    # Act
+    with SQLite3(str(source), use_temp=True) as db:
+        rows = db.execute("SELECT sample FROM signal").fetchall()
+    # Assert
+    assert rows == [(42,)]
+
+
+def test_copy_leaves_out_rows_that_are_not_committed(open_writer):
+    # Arrange
+    source, writer = open_writer
+    writer.execute("INSERT INTO signal VALUES (84)")
+    # Act
+    with SQLite3(str(source), use_temp=True) as db:
+        rows = db.execute("SELECT sample FROM signal").fetchall()
+    # Assert
+    assert rows == [(42,)]
+
+
+def test_copy_of_a_closed_wal_database_adds_no_file_beside_it(tmp_path):
+    # Arrange
+    folder = tmp_path / "source"
+    folder.mkdir()
+    source = folder / "closed.db"
+    with SQLite3(str(source)) as db:
+        db.execute("CREATE TABLE signal(sample INTEGER)")
+    # Act
+    with SQLite3(str(source), use_temp=True) as db:
+        db.execute("SELECT * FROM signal")
+    # Assert
+    assert [p.name for p in folder.iterdir()] == ["closed.db"]
+
+
+def test_copy_of_a_database_locked_by_a_writer_is_refused(tmp_path):
+    # Arrange
+    source = tmp_path / "locked.db"
+    _seed(source, 42)
+    with closing(sqlite3.connect(source)) as writer:
+        writer.execute("BEGIN EXCLUSIVE")
+        # Act
+        call = lambda: SQLite3(str(source), use_temp=True, timeout=0.1)
+        # Assert
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            call()
