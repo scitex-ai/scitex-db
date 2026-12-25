@@ -94,9 +94,12 @@ copy. Copy-source failures remove the newly allocated file before propagating
 the error. The original source path and the selected mode/timeout are retained
 by the connection wrapper. A legacy `temp_<basename>` file is not reused.
 
-This is a filesystem `shutil.copy2`, not SQLite's backup API or a consistent
-snapshot of a live database. Live writers, WAL/SHM copying, multi-process copy
-coordination, network storage and snapshot consistency remain unqualified.
+The copy is made with SQLite's backup API under a read lock: it holds every row
+committed before the copy, also those still in the `-wal` file, and none of an
+open transaction. A source locked by a writer raises
+`sqlite3.OperationalError` after `timeout`. A WAL database without a `-wal`
+file is complete and is copied as a file, so nothing is added beside it.
+Network storage remains unqualified.
 The default `use_temp=False` worker example above is unchanged. Source owner:
 `_SQLite3Mixins/_ConnectionMixin.py::_create_temp_copy`; native identity,
 source-failure, original-file preservation and close controls:
