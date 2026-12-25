@@ -135,6 +135,22 @@ def test_a_database_name_for_a_pooler_does_not_disturb_the_copy(cluster, lane):
 
 
 @needs_docker
+def test_a_server_with_thousands_of_files_can_be_copied(cluster, lane):
+    # Arrange
+    many = (
+        "do $$ begin for i in 1..5000 loop "
+        "execute format('create table many_%s (n int)', i); "
+        "if i % 500 = 0 then commit; end if; end loop; end $$"
+    )
+    client = ["docker", "exec", cluster, "psql", "-h", "127.0.0.1", "-U", "copier"]
+    subprocess.run(client + ["-qc", many], check=True, capture_output=True)
+    # Act
+    done = lane(container=cluster)
+    # Assert
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@needs_docker
 def test_copy_carries_the_wal_it_needs_to_start(cluster, lane):
     # Arrange
     lane(container=cluster)

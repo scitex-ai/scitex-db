@@ -89,7 +89,9 @@ $SCITEX_PG_EXEC pg_basebackup -w -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" "${DB[@]
 # --- 2. can it be read to the end, and is it whole? -------------------------
 members=$(tar -tzf "$PART") || die "the copy cannot be read to its end"
 for want in PG_VERSION backup_label global/pg_control backup_manifest; do
-  printf '%s\n' "$members" | grep -qxE "(\./)?$want" || die "the copy has no $want"
+  # Not through a pipe: grep -q stops at the first match, and with a long list
+  # the writer then dies, which pipefail takes for "not found".
+  grep -qxE "(\./)?$want" <<< "$members" || die "the copy has no $want"
 done
 mv -- "$PART" "$FILE" || die "cannot name the finished copy"
 size=$(stat -c %s "$FILE")
