@@ -163,10 +163,11 @@ db.reorder_columns("table_name", ["id", "name", "email", "created_at"])
 
 # Sort alphabetically with key columns first
 db.sort_columns("table_name", alphabetical=True, key_columns_first=["id", "created_at"])
-
-# Custom sort with callable
-db.sort_columns("table_name", key=lambda col: (col != "id", col.lower()))
 ```
+
+Both create the table again. Constraints, defaults, generated columns, indexes, triggers and the
+AUTOINCREMENT counter are kept. On an error, or inside an open transaction, they change nothing,
+log the reason and return `False`.
 
 ### Column Information
 
