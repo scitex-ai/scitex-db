@@ -44,7 +44,7 @@ back = db.load_array("features", "data")
 ```python
 check_health("experiments.db", fix_issues=True)
 inspect("experiments.db")                     # schema + row counts
-delete_sqlite3_duplicates("experiments.db", table="results")
+delete_sqlite3_duplicates("experiments.db", "results")  # preview; dry_run=False deletes
 ```
 
 ## CLI

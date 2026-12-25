@@ -44,8 +44,8 @@ def _preview_snapshot(path):
 
 @pytest.mark.parametrize(
     "options,expected",
-    [({},(5,2)),({"columns":["name","value"]},(5,2)),({"columns":"name"},(5,2)),
-     ({"include_blob":True},(5,1)),({"columns":["id"]},(5,0))],
+    [({"columns":["name","value"]},(5,2)),({"columns":"name"},(5,2)),
+     ({"columns":["id"]},(5,0))],
 )
 def test_preview_counts_match_sql_grouping(preview_database, options, expected):
     # Arrange
@@ -60,7 +60,7 @@ def test_preview_preserves_database_and_collateral_table(preview_database):
     # Arrange
     before = _preview_snapshot(preview_database)
     # Act
-    delete_sqlite3_duplicates(str(preview_database), "records")
+    delete_sqlite3_duplicates(str(preview_database), "records", columns=["name", "value"])
     # Assert
     assert _preview_snapshot(preview_database) == before
 
@@ -71,7 +71,7 @@ def test_preview_empty_table_reports_zero_counts(preview_database):
         connection.execute("DELETE FROM records")
         connection.commit()
     # Act
-    result = delete_sqlite3_duplicates(str(preview_database), "records")
+    result = delete_sqlite3_duplicates(str(preview_database), "records", columns=["name", "value"])
     # Assert
     assert result == (0, 0)
 
@@ -79,7 +79,7 @@ def test_preview_empty_table_reports_zero_counts(preview_database):
 def _legacy_preview(path):
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter("always", DeprecationWarning)
-        result = delete_duplicates(str(path), "records")
+        result = delete_duplicates(str(path), "records", columns=["name", "value"])
     return result, [w.category.__name__ for w in seen]
 
 
@@ -125,6 +125,37 @@ def test_preview_malformed_database_preserves_file(preview_database):
     preview_database.write_bytes(b"This is not a SQLite database.\n")
     before = preview_database.read_bytes()
     # Act
-    result = delete_sqlite3_duplicates(str(preview_database), "records")
+    result = delete_sqlite3_duplicates(str(preview_database), "records", columns=["name", "value"])
     # Assert
     assert (result, preview_database.read_bytes() == before) == ((None, None), True)
+
+
+_EQUAL_ROWS = [(1, "c1", b"\x01", "t1"), (2, "c1", b"\x01", "t1"), (3, "c2", b"\x01", "t1")]
+
+
+def _make_equal(path, rows):
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("CREATE TABLE rec(id INTEGER PRIMARY KEY, ch TEXT, data BLOB, recorded_at TEXT)")
+        connection.executemany("INSERT INTO rec VALUES(?,?,?,?)", rows)
+    return str(path)
+
+
+@pytest.mark.parametrize("options", [{}, {"include_blob": True}])
+@pytest.mark.parametrize("rows,expected", [(_EQUAL_ROWS, (3, 1)), ([], (0, 0))])
+def test_default_columns_preview_counts_rows_equal_outside_the_key(tmp_path, options, rows, expected):
+    # Arrange
+    target = _make_equal(tmp_path / "equal.db", rows)
+    # Act
+    actual = delete_sqlite3_duplicates(target, "rec", **options)
+    # Assert
+    assert actual == expected
+
+
+def test_default_columns_preview_of_a_quoted_name_reports_no_unchecked_counts(tmp_path):
+    # Arrange
+    rows = [(1, "c1", b"\x01", "t1"), (2, "c1", b"\x02", "t2")]
+    target = _make_equal(tmp_path / "quoted.db", rows)
+    # Act
+    actual = delete_sqlite3_duplicates(target, '"rec"')
+    # Assert
+    assert actual == (None, None)

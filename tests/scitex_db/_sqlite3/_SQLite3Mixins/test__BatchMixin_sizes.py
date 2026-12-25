@@ -105,7 +105,7 @@ def test_positive_update_size_preserves_rows_and_schema(batch_db, size):
     path, db = batch_db
     schema = _schema(db)
     # Act
-    result = db.update_many("records", [{"score": n} for n in [20, 30, 40]], columns=["score"], where="id=1", batch_size=size)
+    result = db.update_many("records", [{"id": 1, "score": n} for n in [20, 30, 40]], columns=["score"], where="id = ?", batch_size=size)
     observed = _persisted(path)
     # Assert
     assert (result, observed, _schema(db)) == (None, [(1, 40, "seed")], schema)

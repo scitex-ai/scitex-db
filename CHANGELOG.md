@@ -9,6 +9,27 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `delete_sqlite3_duplicates()` with the default `columns="all"` no longer deletes rows that are
+  no duplicates. "all" compares the columns that are no primary key, no BLOB (unless
+  `include_blob=True`) and do not end in `_at`. When rows that match in these columns differ in a
+  left-out column other than a surrogate `INTEGER PRIMARY KEY`, preview and apply raise
+  `NotDuplicatesError` (a `ValueError`) that names the columns, and nothing is deleted. Before,
+  such rows were deleted. Default behaviour changes: the old result needs the columns by name, for
+  example `columns=["name", "value"]`; columns given by name are used as given, without this check.
+- `SQLite3.insert_many()` and `replace_many()` raise `ValueError` and write nothing when the rows
+  do not all have the same keys. Before, the columns came from the first row only: a value under
+  a key that only a later row had was dropped without notice, and a missing key was stored as
+  NULL. An error was chosen over the union of the keys: one statement writes all rows, and a
+  filled-in NULL would override the default of the column. Default behaviour changes: rows with
+  different keys now raise. PostgreSQL `insert_many()` checks every record against the first one
+  before the first batch is sent; before, each batch took the columns from its own first record.
+- `SQLite3.update_many()` refuses a call without `where` with `ValueError` and changes no row.
+  Before, every input row was written to the whole table and the last one won, so all rows
+  ended with the same values. Default behaviour changes: a call without `where` now raises;
+  give the predicate, for example `where="id = ?"`. An empty row list is still a no-op.
+  With several rows, a `where` that does not depend on the row (`"1=1"`, `"active = 1"`) is refused
+  for the same reason; rows with different keys are refused as in `insert_many()`. The value of
+  each `?` is the row's value of the column in front of it, also without spaces (`"id=?"`).
 - `scitex-db inspect-db` names the problem in one line when a table does not exist or the file is no
   SQLite database. Before, it printed a traceback.
 

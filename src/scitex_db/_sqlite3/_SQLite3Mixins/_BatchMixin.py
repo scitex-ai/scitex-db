@@ -28,11 +28,21 @@ from numbers import Integral
 from typing import Any as _Any
 from typing import Dict, List, Optional
 from ..._BaseMixins._BaseBatchMixin import _BaseBatchMixin
+import re
 import sqlite3
 
 import scitex_logging as slogging
 
 log = slogging.getLogger(__name__)
+
+
+def _keys_bound_in(where: str) -> List[str]:
+    """Return the column names compared with a ``?`` placeholder, in order."""
+    return re.findall(
+        r'"?(\w+)"?\s*(?:==|=|<>|!=|<=|>=|<|>|\bIS\b|\bLIKE\b)\s*\?',
+        where,
+        flags=re.IGNORECASE,
+    )
 
 
 def _validate_batch_size(batch_size):
@@ -104,24 +114,50 @@ class _BatchMixin:
             if not rows:
                 return
 
+            # One statement writes every row, so all rows need the keys of
+            # the first: a missing key would be stored as NULL and an extra
+            # key would be dropped without notice.
+            expected_keys = set(rows[0].keys())
+            for index, row in enumerate(rows):
+                if set(row.keys()) != expected_keys:
+                    raise ValueError(
+                        "All rows must have the same keys as the first row: "
+                        f"row {index} has {sorted(map(str, row.keys()))}, "
+                        f"the first row has {sorted(map(str, expected_keys))}"
+                    )
+
             if sql_command.upper() == "UPDATE":
                 valid_columns = columns if columns else [col for col in rows[0].keys()]
                 set_clause = ",".join([f"{col}=?" for col in valid_columns])
-                where_clause = where if where else "1=1"
-
-                # Modified query construction
-                query = f"UPDATE {table_name} SET {set_clause} WHERE {where_clause}"
-                params = []
-
-                for row in rows:
-                    row_params = [row[col] for col in valid_columns]
-                    if where:
-                        # Add any parameters needed for WHERE clause
-                        row_params.extend(
-                            [row[col] for col in where.split() if col in row]
-                        )
-                    params.append(tuple(row_params))
-
+                if not where or not str(where).strip():
+                    # Without a predicate each input row would be written
+                    # to every row of the table, and the last one would win.
+                    raise ValueError(
+                        "update_many requires a `where` predicate that selects "
+                        "the rows to change, for example where='id = ?'; "
+                        "without it every row of the table would be overwritten"
+                    )
+                where_keys = _keys_bound_in(where)
+                unknown = [key for key in where_keys if key not in rows[0]]
+                if unknown or len(where_keys) != where.count("?"):
+                    raise ValueError(
+                        "Each placeholder in `where` must compare a key of the "
+                        f"rows, for example 'id = ?': {where!r} with row keys "
+                        f"{sorted(map(str, expected_keys))}"
+                    )
+                if not where_keys and len(rows) > 1:
+                    # The same rows would match for every input row, and the
+                    # last input row would win.
+                    raise ValueError(
+                        "update_many with several rows requires a `where` that "
+                        "depends on the row, for example where='id = ?'; "
+                        f"{where!r} selects the same rows for each of them"
+                    )
+                query = f"UPDATE {table_name} SET {set_clause} WHERE {where}"
+                params = [
+                    tuple(row[col] for col in [*valid_columns, *where_keys])
+                    for row in rows
+                ]
                 self.executemany(query, params)
                 return
 
