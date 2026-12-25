@@ -147,6 +147,9 @@ def _refuse_rows_that_differ_elsewhere(
         return
     table_sql = _quote_identifier(table_name)
     table_info = cursor.execute(f"PRAGMA table_info({table_sql})").fetchall()
+    if not table_info:
+        # Without the columns nothing can be compared: never pass unchecked.
+        raise ValueError(f"Cannot read the columns of table {table_name!r}")
     primary_key = [col for col in table_info if col[5]]
     surrogate = (
         primary_key[0][1]

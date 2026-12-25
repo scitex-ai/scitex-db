@@ -158,3 +158,70 @@ def test_rows_with_the_same_keys_in_another_order_are_written(tmp_path, method):
         stored = db.conn.execute("SELECT * FROM t ORDER BY a").fetchall()
     # Assert
     assert stored == [(1, 2), (3, 4)]
+
+
+_UPDATE_TABLE = "CREATE TABLE t(id INTEGER PRIMARY KEY, v INTEGER, w INTEGER); INSERT INTO t VALUES(1,1,0),(2,2,0),(3,3,0);"
+
+
+def _update(path, rows, **options):
+    """Run update_many and return the raised error type and the stored rows."""
+    _seed_plain(path, _UPDATE_TABLE)
+    error = None
+    with SQLite3(str(path)) as db:
+        try:
+            db.update_many("t", rows, **options)
+        except Exception as raised:
+            error = type(raised).__name__
+        return error, db.conn.execute("SELECT * FROM t ORDER BY id").fetchall()
+
+
+_UNCHANGED = [(1, 1, 0), (2, 2, 0), (3, 3, 0)]
+
+
+@pytest.mark.parametrize("where", ["1=1", "w = 0", "id > 0"])
+def test_update_of_several_rows_with_a_constant_predicate_is_refused(tmp_path, where):
+    # Arrange
+    rows = [{"id": 1, "v": 10}, {"id": 2, "v": 20}]
+    # Act
+    outcome = _update(tmp_path / "constant.db", rows, columns=["v"], where=where)
+    # Assert
+    assert outcome == ("ValueError", _UNCHANGED)
+
+
+def test_update_with_one_row_and_a_constant_predicate_changes_the_matching_rows(tmp_path):
+    # Arrange
+    rows = [{"v": 9}]
+    # Act
+    outcome = _update(tmp_path / "one.db", rows, where="id > 1")
+    # Assert
+    assert outcome == (None, [(1, 1, 0), (2, 9, 0), (3, 9, 0)])
+
+
+@pytest.mark.parametrize("rows", [[{"id": 1, "v": 10}, {"id": 2, "v": 20, "w": 5}], [{"id": 1, "v": 10, "w": 5}, {"id": 2, "v": 20}]])
+def test_update_of_rows_with_different_keys_is_refused(tmp_path, rows):
+    # Arrange
+    path = tmp_path / "update_keys.db"
+    # Act
+    outcome = _update(path, rows, where="id = ?")
+    # Assert
+    assert outcome == ("ValueError", _UNCHANGED)
+
+
+@pytest.mark.parametrize("where", ["id=?", '"id" = ?', "id = ? AND w = 0", "w < 1 AND id = ?"])
+def test_update_binds_the_row_key_in_front_of_each_placeholder(tmp_path, where):
+    # Arrange
+    rows = [{"id": 1, "v": 10, "w": 7}, {"id": 2, "v": 20, "w": 7}]
+    # Act
+    outcome = _update(tmp_path / "bind.db", rows, columns=["v"], where=where)
+    # Assert
+    assert outcome == (None, [(1, 10, 0), (2, 20, 0), (3, 3, 0)])
+
+
+@pytest.mark.parametrize("where", ["other = ?", "id IN (?, ?)"])
+def test_update_with_a_placeholder_that_names_no_row_key_is_refused(tmp_path, where):
+    # Arrange
+    rows = [{"id": 1, "v": 10}]
+    # Act
+    outcome = _update(tmp_path / "unbound.db", rows, columns=["v"], where=where)
+    # Assert
+    assert outcome == ("ValueError", _UNCHANGED)

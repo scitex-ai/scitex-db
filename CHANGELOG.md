@@ -27,6 +27,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   Before, every input row was written to the whole table and the last one won, so all rows
   ended with the same values. Default behaviour changes: a call without `where` now raises;
   give the predicate, for example `where="id = ?"`. An empty row list is still a no-op.
+  With several rows, a `where` that does not depend on the row (`"1=1"`, `"active = 1"`) is refused
+  for the same reason; rows with different keys are refused as in `insert_many()`. The value of
+  each `?` is the row's value of the column in front of it, also without spaces (`"id=?"`).
 - `scitex-db inspect-db` names the problem in one line when a table does not exist or the file is no
   SQLite database. Before, it printed a traceback.
 
