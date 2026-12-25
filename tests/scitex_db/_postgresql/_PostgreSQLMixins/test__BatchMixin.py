@@ -17,9 +17,10 @@ import pytest
 # Skip the entire module if psycopg2 is not importable: the
 # _PostgreSQLMixins package __init__ pulls in _BlobMixin which `import
 # psycopg2` at module load.
-pytest.importorskip("psycopg2")
+psycopg2 = pytest.importorskip("psycopg2")
 
 from scitex_db._postgresql._PostgreSQLMixins._BatchMixin import _BatchMixin
+from scitex_db._postgresql._PostgreSQLMixins._ConnectionMixin import _ConnectionMixin
 
 # ----------------------------------------------------------------------------
 # _prepare_insert_query — pure SQL string builder
@@ -101,24 +102,24 @@ def test_prepare_batch_parameters_orders_values_by_first_record_keys():
 # ----------------------------------------------------------------------------
 
 
-def test_map_dtype_to_postgres_returns_integer_for_int_dtype():
+def test_map_dtype_to_postgres_returns_bigint_for_int64_dtype():
     # Arrange
     mixin = _BatchMixin()
     dtype = pd.Series([1, 2, 3]).dtype
     # Act
     mapped = mixin._map_dtype_to_postgres(dtype)
     # Assert
-    assert mapped == "INTEGER"
+    assert mapped == "BIGINT"
 
 
-def test_map_dtype_to_postgres_returns_real_for_float_dtype():
+def test_map_dtype_to_postgres_returns_double_precision_for_float64_dtype():
     # Arrange
     mixin = _BatchMixin()
     dtype = pd.Series([1.0, 2.5]).dtype
     # Act
     mapped = mixin._map_dtype_to_postgres(dtype)
     # Assert
-    assert mapped == "REAL"
+    assert mapped == "DOUBLE PRECISION"
 
 
 def test_map_dtype_to_postgres_returns_timestamp_for_datetime_dtype():
@@ -189,3 +190,105 @@ def test_prepare_batch_parameters_refuses_a_batch_that_differs_from_the_statemen
     # Assert
     with ctx:
         mixin._prepare_batch_parameters([{"b": 1}], ["a"])
+
+
+# ----------------------------------------------------------------------------
+# dataframe_to_sql against a real, throw-away PostgreSQL server
+# ----------------------------------------------------------------------------
+
+
+class _Database(_BatchMixin, _ConnectionMixin):
+    """The two parts under test, on a connection made by the fixture."""
+
+    def __init__(self, connection):
+        self.conn = connection
+        self.cursor = connection.cursor()
+
+
+@pytest.fixture
+def database(server):
+    connection = psycopg2.connect(host=server, user="tester", dbname="postgres")
+    connection.cursor().execute("DROP TABLE IF EXISTS t")
+    connection.commit()
+    yield _Database(connection)
+    connection.close()
+
+
+def _rows(database, query="SELECT count(*) FROM t"):
+    database.conn.rollback()
+    database.cursor.execute(query)
+    return database.cursor.fetchone()[0]
+
+
+FRAME = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
+
+
+def test_default_creates_a_missing_table(database):
+    # Arrange
+    frame = FRAME
+    # Act
+    database.dataframe_to_sql(frame, "t")
+    # Assert
+    assert _rows(database) == 2
+
+
+def test_default_refuses_an_existing_table(database):
+    # Arrange
+    database.dataframe_to_sql(FRAME, "t", if_exists="replace")
+    # Act
+    call = lambda: database.dataframe_to_sql(FRAME, "t")
+    # Assert
+    with pytest.raises(ValueError, match="already exists"):
+        call()
+
+
+def test_refused_call_adds_no_rows(database):
+    # Arrange
+    database.dataframe_to_sql(FRAME, "t", if_exists="replace")
+    # Act
+    try:
+        database.dataframe_to_sql(FRAME, "t")
+    except ValueError:
+        pass
+    # Assert
+    assert _rows(database) == 2
+
+
+def test_append_adds_rows_to_an_existing_table(database):
+    # Arrange
+    database.dataframe_to_sql(FRAME, "t", if_exists="replace")
+    # Act
+    database.dataframe_to_sql(FRAME, "t", if_exists="append")
+    # Assert
+    assert _rows(database) == 4
+
+
+def test_time_with_zone_comes_back_as_the_same_instant(database):
+    # Arrange
+    instant = pd.Timestamp("2026-12-25 20:00", tz="Asia/Tokyo")
+    database.execute("SET SESSION TIME ZONE 'Asia/Tokyo'")
+    # Act
+    database.dataframe_to_sql(pd.DataFrame({"at": [instant]}), "t", if_exists="replace")
+    # Assert
+    assert _rows(database, "SELECT extract(epoch FROM at) FROM t") == instant.timestamp()
+
+
+@pytest.mark.parametrize(
+    "dtype, value",
+    [
+        ("int64", 9007199254740993),
+        ("Int64", 9007199254740993),
+        ("uint32", 4294967295),
+        ("uint64", 18446744073709551615),
+        ("int32", -2147483648),
+        ("float64", 1766643912.123),
+        ("float32", 0.5),
+    ],
+)
+def test_number_comes_back_unchanged(database, dtype, value):
+    # Arrange
+    frame = pd.DataFrame({"a": pd.Series([value], dtype=dtype)})
+    # Act
+    database.dataframe_to_sql(frame, "t", if_exists="replace")
+    # Assert
+    assert _rows(database, "SELECT a FROM t") == value

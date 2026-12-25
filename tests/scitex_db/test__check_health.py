@@ -13,6 +13,8 @@ from contextlib import closing
 
 import pytest
 
+from scitex_db import check_health
+
 
 @pytest.fixture(params=["healthy", "malformed"])
 def health_resource_case(request, tmp_path):
@@ -72,3 +74,72 @@ def test_health_scan_closes_native_connection(health_resource_case):
         and report["database_bytes_unchanged"]
         and report["outcome"] == "completed"
     )
+
+
+# ----------------------------------------------------------------------------
+# fix_issues: repair of a damaged index, on real files
+# ----------------------------------------------------------------------------
+
+
+def _with_stale_index(path):
+    """A database whose index lacks a row that the table holds."""
+    entry = "SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master WHERE name = 'i'"
+    with closing(sqlite3.connect(path, isolation_level=None)) as conn:
+        conn.execute("CREATE TABLE t (a INTEGER)")
+        conn.execute("CREATE INDEX i ON t (a)")
+        conn.execute("INSERT INTO t VALUES (1)")
+        saved = conn.execute(entry).fetchone()
+        conn.execute("PRAGMA writable_schema = ON")
+        conn.execute("DELETE FROM sqlite_master WHERE name = 'i'")
+    with closing(sqlite3.connect(path, isolation_level=None)) as conn:
+        conn.execute("INSERT INTO t VALUES (2)")
+        conn.execute("PRAGMA writable_schema = ON")
+        conn.execute("INSERT INTO sqlite_master VALUES (?, ?, ?, ?, ?)", saved)
+    return str(path)
+
+
+def _integrity(path):
+    with closing(sqlite3.connect(path)) as conn:
+        return conn.execute("PRAGMA integrity_check").fetchone()[0]
+
+
+def test_damaged_index_is_reported_without_a_repair(tmp_path):
+    # Arrange
+    path = _with_stale_index(tmp_path / "x.db")
+    # Act
+    result = check_health(path, verbose=False)
+    # Assert
+    assert (result["integrity"], _integrity(path) == "ok") == ("CORRUPTED", False)
+
+
+def test_fix_issues_rebuilds_a_damaged_index(tmp_path):
+    # Arrange
+    path = _with_stale_index(tmp_path / "x.db")
+    # Act
+    check_health(path, verbose=False, fix_issues=True)
+    # Assert
+    assert _integrity(path) == "ok"
+
+
+def test_repaired_database_is_reported_as_sound(tmp_path):
+    # Arrange
+    path = _with_stale_index(tmp_path / "x.db")
+    # Act
+    result = check_health(path, verbose=False, fix_issues=True)
+    # Assert
+    assert (result["integrity"], result["issues"]) == ("OK", [])
+
+
+def test_fix_issues_leaves_a_file_with_damaged_data_as_it_is(tmp_path):
+    # Arrange
+    path = tmp_path / "x.db"
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute("CREATE TABLE t (a TEXT)")
+        conn.executemany("INSERT INTO t VALUES (?)", [("x" * 500,)] * 200)
+    damaged = bytearray(path.read_bytes())
+    damaged[4096 * 5 : 4096 * 6] = b"\xff" * 4096
+    path.write_bytes(damaged)
+    # Act
+    check_health(str(path), verbose=False, fix_issues=True)
+    # Assert
+    assert path.read_bytes() == bytes(damaged)

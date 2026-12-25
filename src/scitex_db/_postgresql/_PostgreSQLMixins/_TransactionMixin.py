@@ -8,17 +8,35 @@ THIS_FILE = (
 )
 
 import psycopg2
+import psycopg2.extensions
 from ..._BaseMixins._BaseTransactionMixin import _BaseTransactionMixin
 
 
 class _TransactionMixin(_BaseTransactionMixin):
+    _in_transaction = False
+
     def begin(self) -> None:
-        self.execute("BEGIN TRANSACTION")
+        """Open a transaction: execute() no longer commits until commit()."""
+        if self._in_transaction:
+            raise psycopg2.ProgrammingError("A transaction is already open")
+        # psycopg2 sends BEGIN itself before the next statement.
+        self.conn.commit()
+        self._in_transaction = True
 
     def commit(self) -> None:
+        """Keep the statements; raise when one of them failed, for then none is kept."""
+        status = self.conn.info.transaction_status
+        self._in_transaction = False
+        if status == psycopg2.extensions.TRANSACTION_STATUS_INERROR:
+            self.conn.rollback()
+            raise psycopg2.InternalError(
+                "A statement of the transaction failed; everything was rolled back"
+            )
         self.conn.commit()
 
     def rollback(self) -> None:
+        """Undo every statement since begin()."""
+        self._in_transaction = False
         self.conn.rollback()
 
     def enable_foreign_keys(self) -> None:

@@ -5,6 +5,46 @@ All notable changes to `scitex-db` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.7.0] — 2026-12-25
+
+### Changed
+
+These follow from the repairs below and can change what existing code does:
+
+- PostgreSQL `dataframe_to_sql()` raises for an existing table unless `if_exists`
+  is "append" or "replace".
+- PostgreSQL refuses a transaction inside an open one. `load_from_csv()` and
+  `save_array()` open their own.
+- `load_from_csv()` on SQLite stores NA or None in a text column as text, not NULL.
+
+### Fixed
+
+- SQLite `save_to_csv()` and `load_from_csv()` keep the values: "007" came back as
+  "7", "NA" and "None" as NULL, and a large integer beside a NULL lost its last
+  digit. With `if_exists="replace"` the columns keep their declared types. CSV
+  columns that the table does not have are named in a warning.
+- `check_health(fix_issues=True)` never repaired anything. It now rebuilds damaged
+  indexes and checks again; tables are not touched. When data itself is damaged,
+  it changes nothing and recommends a restore from backup.
+- PostgreSQL `transaction()`: every `execute()` and `executemany()` inside it was
+  committed at once, so a failure undid nothing. Now nothing is kept before the
+  end. `load_from_csv(if_exists="replace")` keeps the old rows when the import
+  fails. A second transaction inside an open one is refused, as on SQLite, and
+  a transaction with a failed statement raises instead of ending in silence.
+- `SQLite3(path, use_temp=True)`: the temporary copy missed the newest committed
+  rows while another connection had the database open (they were still in the
+  `-wal` file). The copy now holds every committed row.
+- PostgreSQL `dataframe_to_sql`: the default `if_exists="fail"` never looked
+  whether the table exists, so a second call doubled the rows. It now raises
+  `ValueError` for an existing table, and creates a missing one.
+- PostgreSQL `dataframe_to_sql`: a time column with a zone became `TIMESTAMP`
+  and lost the zone. It is now `TIMESTAMPTZ`.
+- PostgreSQL `dataframe_to_sql`: float64 columns became `REAL`, which keeps about
+  seven digits, and int64 columns `INTEGER`, which refuses values above 2147483647.
+  They are now `DOUBLE PRECISION` and `BIGINT`; uint64 is `NUMERIC(20)`.
+
 ## [0.6.0] — 2026-12-25
 
 ### Fixed
