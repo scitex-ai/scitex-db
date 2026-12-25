@@ -9,6 +9,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `SQLite3.update_many()` refuses a call without `where` with `ValueError` and changes no row.
+  Before, every input row was written to the whole table and the last one won, so all rows
+  ended with the same values. Default behaviour changes: a call without `where` now raises;
+  give the predicate, for example `where="id = ?"`. An empty row list is still a no-op.
 - `scitex-db inspect-db` names the problem in one line when a table does not exist or the file is no
   SQLite database. Before, it printed a traceback.
 

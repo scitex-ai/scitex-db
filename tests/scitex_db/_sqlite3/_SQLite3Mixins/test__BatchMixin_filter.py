@@ -100,3 +100,33 @@ def test_predicate_that_cannot_be_evaluated_raises_and_writes_nothing(tmp_path, 
         rows = db.conn.execute("SELECT * FROM records").fetchall()
     # Assert
     assert (outcome, rows) == (("ValueError", None), [(1, 50, "seed")])
+
+
+def _seed_plain(path, script):
+    with closing(sqlite3.connect(path)) as conn:
+        conn.executescript(script)
+
+
+def test_update_many_without_where_is_refused_and_changes_no_row(tmp_path):
+    # Arrange
+    path = tmp_path / "update.db"
+    _seed_plain(path, "CREATE TABLE t(id INTEGER PRIMARY KEY, v INTEGER); INSERT INTO t VALUES(1,1),(2,2),(3,3);")
+    # Act
+    with SQLite3(str(path)) as db:
+        with pytest.raises(ValueError, match="requires a `where`"):
+            db.update_many("t", [{"id": 1, "v": 10}, {"id": 2, "v": 20}], columns=["v"])
+        rows = db.conn.execute("SELECT * FROM t ORDER BY id").fetchall()
+    # Assert
+    assert rows == [(1, 1), (2, 2), (3, 3)]
+
+
+def test_update_many_with_where_updates_only_the_matching_rows(tmp_path):
+    # Arrange
+    path = tmp_path / "update_where.db"
+    _seed_plain(path, "CREATE TABLE t(id INTEGER PRIMARY KEY, v INTEGER); INSERT INTO t VALUES(1,1),(2,2),(3,3);")
+    # Act
+    with SQLite3(str(path)) as db:
+        db.update_many("t", [{"id": 1, "v": 10}, {"id": 2, "v": 20}], columns=["v"], where="id = ?")
+        rows = db.conn.execute("SELECT * FROM t ORDER BY id").fetchall()
+    # Assert
+    assert rows == [(1, 10), (2, 20), (3, 3)]

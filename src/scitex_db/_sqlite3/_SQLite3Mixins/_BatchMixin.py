@@ -107,7 +107,15 @@ class _BatchMixin:
             if sql_command.upper() == "UPDATE":
                 valid_columns = columns if columns else [col for col in rows[0].keys()]
                 set_clause = ",".join([f"{col}=?" for col in valid_columns])
-                where_clause = where if where else "1=1"
+                if not where or not str(where).strip():
+                    # Without a predicate each input row would be written
+                    # to every row of the table, and the last one would win.
+                    raise ValueError(
+                        "update_many requires a `where` predicate that selects "
+                        "the rows to change, for example where='id = ?'; "
+                        "without it every row of the table would be overwritten"
+                    )
+                where_clause = where
 
                 # Modified query construction
                 query = f"UPDATE {table_name} SET {set_clause} WHERE {where_clause}"
