@@ -1,0 +1,20 @@
+[Unit]
+Description=Weekly restore test: restore the newest dumps on a spare host, count, compare, delete
+Documentation=https://github.com/scitex-ai/scitex-db
+After=network-online.target
+Wants=network-online.target
+OnFailure=scitex-pg-restore-check-failed.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.scitex/pg/restore-check.env
+UMask=0077
+Nice=10
+# A python with scitex-logging (see README). Each database is bounded by
+# SCITEX_DB_RESTORE_LIMIT_S on the restoring host; this bounds them together.
+TimeoutStartSec=4h
+ExecStart=%h/.scitex/pg/venv/bin/python %h/.scitex/pg/bin/restore_check.py run
+# 3: a copy failed and the alarm was raised already.
+SuccessExitStatus=3
+StandardOutput=append:%h/.scitex/pg/logs/restore-check.log
+StandardError=append:%h/.scitex/pg/logs/restore-check.log

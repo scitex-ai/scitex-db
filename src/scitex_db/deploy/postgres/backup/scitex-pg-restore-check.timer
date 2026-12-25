@@ -1,0 +1,15 @@
+[Unit]
+Description=Weekly restore test, Saturdays 20:30 UTC (Sundays 05:30 JST)
+
+[Timer]
+# After the weekly full copy (Sundays 04:45 JST) and the nightly dumps.
+# NAME THE TIME ZONE, here and in every drop-in. A bare time means the zone of the
+# host, so the same file would run hours apart on two machines, and before the copy
+# it is meant to follow. `systemd-analyze calendar 'Sat *-*-* 20:30:00 UTC'` shows
+# the next run.
+OnCalendar=Sat *-*-* 20:30:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

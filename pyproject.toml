@@ -38,7 +38,7 @@ dependencies = [
     "click>=8.0",
     "numpy",
     "pandas",
-    "scitex-logging>=0.2.0",  # PS-220: status/diagnostic output via slogging
+    "scitex-logging>=0.2.3",  # PS-220: status/diagnostic output via slogging
 ]
 
 [project.optional-dependencies]

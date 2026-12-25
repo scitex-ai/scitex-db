@@ -152,9 +152,117 @@ Install:
     systemctl --user start scitex-pg-basebackup.service    # one run by hand first
     systemctl --user enable --now scitex-pg-basebackup.timer
 
-Restore to a moment: unpack the copy into an empty folder (mode 0700), run
-`pg_verifybackup -n` on it, set `restore_command`, `recovery_target_time` and
-`recovery_target_action`, create `recovery.signal`, start the server.
+## Restore tests: the dumps every week, a minute on demand
+
+A copy that was never restored is a hope. Both tests run on a spare host, so
+three hosts take part: the one of the database, the one with the copies, and the
+one that restores. Every name, path and role comes from
+`~/.scitex/pg/restore-check.env` (`restore-check.env.example`); a missing one
+stops the script with a sentence that names it.
+
+| File | What |
+|---|---|
+| `restore_check.py run` | takes the newest dump of each database, checks its SHA-256, restores it into a throwaway server, counts tables and rows against the living database, deletes everything |
+| `restore_check.py watch` | alarm when no run succeeded for 8 days, or when `basebackup-primary.sh --check-age` says the weekly full copy is missing or old |
+| `restore-to-minute.sh MOMENT` | full copy plus archived WAL up to a minute, counts each database, deletes everything; `start-restore-to-minute.sh` starts it from another host |
+| `restore_check_{around,inside,left}.sh` | the parts `restore_check.py` sends to the restoring host; not started by hand |
+| `scitex-pg-restore-check.{service,timer}` | `run`, Sundays 05:30 JST, after the full copy at 04:45 |
+| `scitex-pg-restore-watch.{service,timer}` | `watch`, daily 08:40 JST |
+| `scitex-pg-restore-check-failed.service` | alarm when the run itself dies |
+
+**Name the time zone in every timer** (`OnCalendar=Sat *-*-* 20:30:00 UTC`). A
+bare time means the zone of the host, and the test then runs before the copy it
+is meant to follow.
+
+- `run` fails when a copy is missing or older than 30 hours, its checksum
+  differs, the restore reports an error, a table does not come back, a table with
+  100 rows or more comes back empty, fewer than 80 % of today's rows come back,
+  the file with the roles is missing or has errors, there is too little room, or
+  something of a run is left on the restoring host.
+- **A copy without its checksum file is skipped and named**, dumps and full
+  copies alike: the sum is written last, so such a copy may be half-written.
+- The alarm goes to `SCITEX_DB_ALARM_COMMAND`, a shell command. It gets the text
+  on standard input and the subject in `SCITEX_DB_ALARM_SUBJECT`.
+  `SCITEX_DB_ALARM_KEY` is the same for the same fact, for a command that holds
+  back repetitions. Good runs send nothing.
+- Exit codes of `restore_check.py`: 0 good, 3 a check failed and the alarm was
+  raised, anything else means it could not work.
+
+### The copies hold user data
+
+They lie on the restoring host only while a test works, in a folder of mode 0700,
+in a server without a network address. Each script removes them on every way out.
+A shell around the weekly test ends it after `SCITEX_DB_RESTORE_LIMIT_S` seconds
+per database and removes the folder even when the cleanup hangs, and a connection
+of its own looks afterwards for folders, processes and mounts. What a power cut
+leaves is removed by the next run once it is 4 hours old. Do not run both tests at
+the same time: the weekly one would report the folder of the other as left over.
+
+### Install the weekly test
+
+On a host that is up at that hour and reaches the other two with ssh. The
+restoring host must reach the one with the copies by the same name.
+
+    mkdir -p ~/.scitex/pg/bin ~/.scitex/pg/logs
+    python3 -m venv ~/.scitex/pg/venv && ~/.scitex/pg/venv/bin/pip install 'scitex-logging>=0.2.3'
+    cp -f restore_check.py restore_check_{around,inside,left}.sh ~/.scitex/pg/bin/
+    cp -f restore-to-minute.sh start-restore-to-minute.sh ~/.scitex/pg/bin/
+    install -m 600 restore-check.env.example ~/.scitex/pg/restore-check.env   # edit
+    cp -f scitex-pg-restore-check{.service,.timer,-failed.service} ~/.config/systemd/user/
+    cp -f scitex-pg-restore-watch.{service,timer} scitex-pg-backup-alert@.service ~/.config/systemd/user/
+    systemctl --user daemon-reload
+    systemctl --user start scitex-pg-restore-check-failed.service   # does the alarm arrive?
+    systemctl --user start scitex-pg-restore-check.service          # one run by hand
+    tail ~/.scitex/pg/logs/restore-check.log
+    systemctl --user start scitex-pg-restore-watch.service
+    systemctl --user enable --now scitex-pg-restore-check.timer scitex-pg-restore-watch.timer
+
+The env file of the dump job must name its role (`SCITEX_PG_DUMP_USER`): the test
+counts the living database with the access of that job and assumes no name.
+
+### Restore to a minute
+
+    set -a; . ~/.scitex/pg/restore-check.env; set +a
+    ~/.scitex/pg/bin/start-restore-to-minute.sh '2030-01-31 09:45:00+00'
+
+The moment needs its time zone. It must lie after the end of a full copy and
+before the last archived change; the newest full copy from before it is taken.
+PostgreSQL must have the major version of the source.
+
+### When it is a real emergency
+
+The tests delete what they restore. For a server that is to stay, do the same
+steps by hand and mind these differences.
+
+From the **dumps**:
+
+1. Create the new server with the source's FIRST role as superuser:
+   `initdb -U FIRST_ROLE`. It is often not `postgres`. On a living source,
+   `select rolname from pg_roles where oid = 10` shows it; write it down now, with
+   your other emergency notes. Without the source, the `GRANTED BY` clauses in
+   `globals-*.sql` show it. Role memberships are granted in its name, and a server
+   created with another first role refuses every one of them.
+2. **Before** loading `globals-*.sql`, create another superuser that may sign in.
+   The file carries the attributes and passwords of the source. If the first role
+   may not sign in there, it can no longer sign in here either, and you are locked
+   out of the new server. The weekly test does the same with a role of its own.
+3. Load `globals-*.sql` as that second superuser. One error "already exists" for
+   the first role is expected. Then `createdb -T template0` and `pg_restore` for
+   each database. Remove the second superuser only when an administrator of the
+   source has signed in.
+
+From the **full copy and the WAL**, the roles come back with the files, and
+nobody is created:
+
+1. Unpack the copy into an empty folder (mode 0700) and run `pg_verifybackup -n`.
+2. Set `restore_command`, `recovery_target_time` and `recovery_target_action`,
+   create `recovery.signal`, start the server. Keep `archive_mode=off` and the
+   address closed until you have looked: the copied settings name the archive and
+   the addresses of the old server, and two servers must not write one archive.
+3. With `recovery_target_action=pause` the server waits, read-only. Look whether
+   the moment is the right one, then `select pg_wal_replay_resume()` ends the
+   recovery. From there it is a new timeline: archive it to a new folder, and
+   make a full copy at once.
 
 ## Trust prerequisites, stated rather than assumed
 

@@ -1,0 +1,14 @@
+[Unit]
+Description=Daily watch: alarm when no restore test succeeded lately or the weekly full copy is old
+Documentation=https://github.com/scitex-ai/scitex-db
+After=network-online.target
+Wants=network-online.target
+OnFailure=scitex-pg-backup-alert@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.scitex/pg/restore-check.env
+# Two alarms of at most 100 s each and the question about the full copy.
+ExecStart=/usr/bin/timeout 300 %h/.scitex/pg/venv/bin/python %h/.scitex/pg/bin/restore_check.py watch
+StandardOutput=append:%h/.scitex/pg/logs/restore-check.log
+StandardError=append:%h/.scitex/pg/logs/restore-check.log

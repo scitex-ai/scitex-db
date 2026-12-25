@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily watch over the restore test and the weekly full copy, 23:40 UTC (08:40 JST)
+
+[Timer]
+# The time zone is named on purpose, see scitex-pg-restore-check.timer.
+OnCalendar=*-*-* 23:40:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

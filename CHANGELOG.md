@@ -7,6 +7,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/postgres/backup/restore_check.py` with a weekly timer: restores the newest dumps on a spare
+  host, compares tables and rows with the living database, and deletes everything again. A daily watch
+  raises an alarm when no test succeeded lately or `basebackup-primary.sh --check-age` fails. The alarm
+  goes to `SCITEX_DB_ALARM_COMMAND`. A copy without a checksum file is skipped and named.
+- `deploy/postgres/backup/restore-to-minute.sh`: restores the server as it was at a given minute from
+  the full copy and the archived WAL, counts each database, and deletes everything again.
+- The backup README says how a real emergency restore differs from the tests.
+
+### Changed
+
+- `scitex-logging` 0.2.3 or newer is required, for its plain console.
+
 ## [0.4.0] — 2026-12-25
 
 ### Added

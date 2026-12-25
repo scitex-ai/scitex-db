@@ -5,7 +5,7 @@ Requirements
 ------------
 
 Python 3.10 or newer with SQLite support is required. Declared runtime
-requirements are click>=8.0, numpy, pandas and scitex-logging>=0.2.0.
+requirements are click>=8.0, numpy, pandas and scitex-logging>=0.2.3.
 Dependency build requirements depend on the platform and available wheels.
 
 Basic installation

@@ -1,0 +1,12 @@
+[Unit]
+Description=Raise the alarm that the weekly restore test itself stopped
+Documentation=https://github.com/scitex-ai/scitex-db
+# When even the alarm command fails, the record in alerts.log is left.
+OnFailure=scitex-pg-backup-alert@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.scitex/pg/restore-check.env
+ExecStart=/usr/bin/timeout 120 %h/.scitex/pg/venv/bin/python %h/.scitex/pg/bin/restore_check.py crashed
+StandardOutput=append:%h/.scitex/pg/logs/restore-check.log
+StandardError=append:%h/.scitex/pg/logs/restore-check.log

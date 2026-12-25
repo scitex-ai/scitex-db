@@ -16,7 +16,7 @@ python -m pip install scitex-db
 ```
 
 The declared runtime dependencies in `pyproject.toml` are `click>=8.0`,
-`numpy`, `pandas` and `scitex-logging>=0.2.0`; `scitex-core` is not a declared
+`numpy`, `pandas` and `scitex-logging>=0.2.3`; `scitex-core` is not a declared
 runtime dependency. SQLite uses Python's `sqlite3` module, so the Python build
 must include SQLite support. Native build requirements for dependencies depend
 on the platform and available wheels; this is not a no-system-dependencies
