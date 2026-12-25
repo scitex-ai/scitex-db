@@ -9,6 +9,7 @@ __FILE__ = __file__
 __DIR__ = os.path.dirname(__FILE__)
 # ----------------------------------------
 
+import re
 import sqlite3
 from contextlib import closing
 from typing import Any, Dict, List
@@ -23,6 +24,23 @@ log = slogging.getLogger(__name__)
 _SQLITE_HEADER_BYTES = 100
 
 
+# What PRAGMA integrity_check says when an index disagrees with its intact table.
+_INDEX_FAULT = re.compile(r"missing from index|wrong # of entries in index")
+
+
+def _rebuild_indexes(conn, results) -> bool:
+    """Rebuild every index from its table; True when the database is sound after it."""
+    try:
+        conn.execute("REINDEX")
+        sound = conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    except sqlite3.Error as error:
+        results["issues"].append(f"Rebuilding the indexes failed: {error}")
+        return False
+    if sound:
+        results["recommendations"].append("Damaged indexes were rebuilt")
+    return sound
+
+
 def check_health(
     db_path: str, verbose: bool = True, fix_issues: bool = False
 ) -> Dict[str, Any]:
@@ -35,7 +53,7 @@ def check_health(
     verbose : bool, default True
         Print detailed results
     fix_issues : bool, default False
-        Attempt to fix detected issues
+        Rebuild damaged indexes. Tables are never changed.
 
     Returns
     -------
@@ -83,10 +101,17 @@ def check_health(
             )
 
             if results["integrity"] == "CORRUPTED":
-                results["issues"].append("Database integrity check failed")
-                results["recommendations"].append(
-                    "Run VACUUM or restore from backup"
-                )
+                faults = [row[0] for row in integrity_result]
+                only_indexes = all(_INDEX_FAULT.search(fault) for fault in faults)
+                if fix_issues and only_indexes and _rebuild_indexes(conn, results):
+                    results["integrity"] = "OK"
+                else:
+                    results["issues"].append("Database integrity check failed")
+                    results["recommendations"].append(
+                        "Only indexes are damaged: run with fix_issues=True"
+                        if only_indexes and not fix_issues
+                        else "Restore from backup"
+                    )
 
             # Get table information
             cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
@@ -155,20 +180,6 @@ def check_health(
                 results["recommendations"].append(
                     "Consider enabling auto_vacuum for large databases"
                 )
-
-            # Attempt fixes if requested
-            if fix_issues and results["issues"]:
-                if "CORRUPTED" in str(results["issues"]):
-                    if verbose:
-                        log.info("Attempting to fix corruption with VACUUM...")
-                    try:
-                        cursor.execute("VACUUM")
-                        conn.commit()
-                        results["recommendations"].append(
-                            "Database vacuumed successfully"
-                        )
-                    except sqlite3.Error as ee:
-                        results["issues"].append(f"VACUUM failed: {ee}")
 
     except sqlite3.Error as ee:
         results["issues"].append(f"Database connection failed: {ee}")

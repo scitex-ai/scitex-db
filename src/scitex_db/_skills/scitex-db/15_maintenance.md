@@ -114,7 +114,8 @@ What `loadability` means, for every table:
   only, because loading it runs code; damage inside a pickle is not found.
 
 The whole file is read, so a large file takes long. Each fault is an entry of
-`issues` and makes the status `CRITICAL`. `fix_issues=True` repairs no damage.
+`issues` and makes the status `CRITICAL`. `fix_issues=True` rebuilds damaged
+indexes only; restore damaged data from a backup.
 A file of 0 bytes is `ISSUES_FOUND`: it may be new, or its data is lost.
 
 `batch_health_check` returns the per-path reports unchanged and logs a summary.

@@ -9,6 +9,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `check_health(fix_issues=True)` never repaired anything. It now rebuilds damaged
+  indexes and checks again; tables are not touched. When data itself is damaged,
+  it changes nothing and recommends a restore from backup.
 - PostgreSQL `transaction()`: every `execute()` and `executemany()` inside it was
   committed at once, so a failure undid nothing. Now nothing is kept before the
   end. `load_from_csv(if_exists="replace")` keeps the old rows when the import
