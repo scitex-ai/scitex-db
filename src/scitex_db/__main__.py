@@ -139,11 +139,11 @@ def inspect_db(ctx, db_path, tables, quiet, as_json):
     default=False,
     help="Emit machine-readable JSON output.",
 )
-def check_health(db_paths, fix, quiet, dry_run, yes, as_json):
+@click.pass_context
+def check_health(ctx, db_paths, fix, quiet, dry_run, yes, as_json):
     """Check database health and optionally repair issues.
 
-    A missing scitex loadability provider is reported before database scans or
-    repairs. This presence check does not validate the provider's implementation.
+    Reads every row, array and blob. Exits with 1 when a database is not HEALTHY.
 
     \b
     Example:
@@ -151,8 +151,6 @@ def check_health(db_paths, fix, quiet, dry_run, yes, as_json):
         $ scitex-db check-health ./db1.sqlite ./db2.sqlite
         $ scitex-db check-health ./mydb.sqlite --fix --yes
     """
-    from importlib.util import find_spec
-
     from ._check_health import batch_health_check
     from ._check_health import check_health as _check
 
@@ -167,16 +165,20 @@ def check_health(db_paths, fix, quiet, dry_run, yes, as_json):
         )
         sys.exit(2)
 
-    if find_spec("scitex") is None:
-        raise click.ClickException(
-            "check-health cannot find the 'scitex' loadability provider. "
-            "No checks or repairs were attempted."
-        )
-
+    as_json = as_json or ctx.find_root().obj.get("as_json", False)
+    verbose = not (quiet or as_json)
     if len(db_paths) == 1:
-        _check(db_paths[0], verbose=not quiet, fix_issues=fix)
+        reports = {db_paths[0]: _check(db_paths[0], verbose=verbose, fix_issues=fix)}
     else:
-        batch_health_check(list(db_paths), verbose=not quiet, fix_issues=fix)
+        reports = batch_health_check(list(db_paths), verbose=verbose, fix_issues=fix)
+
+    if as_json:
+        click.echo(json.dumps(reports, indent=2))
+    else:
+        for path, report in reports.items():
+            click.echo(f"{report.get('status', 'INCOMPLETE')}\t{path}")
+    if any(report.get("status") != "HEALTHY" for report in reports.values()):
+        sys.exit(1)
 
 
 @main.group()

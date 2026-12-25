@@ -100,12 +100,10 @@ Python. This is not a bounded-memory or chunked loader. `--quiet` does not
 suppress JSON. Non-finite sample numbers
 produce an error instead of invalid JSON. See the
 [CLI reference](src/scitex_db/_skills/scitex-db/10_cli-reference.md#scitex-db-inspect-db).
-`check-health` is exported, but existing-file scans depend on an undeclared
-umbrella loadability provider and may not complete in a core-only install.
-The CLI reports a missing provider before scanning; this is a preflight
-refusal, not a completed health result. JSON serialization for `check-health`
-is unimplemented. Repairs are not demonstrated here; their behavior remains
-unqualified. See the [maintenance guide](src/scitex_db/_skills/scitex-db/15_maintenance.md).
+`check-health` reads every row, array and blob of a file, compares each array
+with the hash stored with it, and names the table of a fault. It exits with 1
+when a file is not healthy; `--json` gives the full report. It repairs no
+damage. See the [maintenance guide](src/scitex_db/_skills/scitex-db/15_maintenance.md).
 
 ## Installation
 
@@ -157,8 +155,7 @@ flowchart LR
 
 SQLite's mixins do not inherit the base stubs; some PostgreSQL mixins do.
 Backend names, arguments, results and transaction behavior need separate
-qualification. This diagram does not establish backend parity or completed
-health/repair support. See the [mixin guide](src/scitex_db/_skills/scitex-db/13_mixins.md).
+qualification. This diagram does not establish backend parity. See the [mixin guide](src/scitex_db/_skills/scitex-db/13_mixins.md).
 
 ## 2 Interfaces
 
@@ -181,7 +178,7 @@ native server tests; matching names such as `get_rows` do not imply parity.
 The [Python API guide](src/scitex_db/_skills/scitex-db/03_python-api.md) and
 [mixin guide](src/scitex_db/_skills/scitex-db/13_mixins.md) describe the surfaces.
 Generic-object BLOB serialization is outside this numeric example's
-qualification. Existing-file health/repair limits are stated above.
+qualification. What a health check reads is stated above.
 
 </details>
 
@@ -199,9 +196,7 @@ scitex-db skills get 11_quick-start --json
 The leaf skills commands expose bundled guidance; the root `SKILL.md` is
 retrieved through the owning Dev provider rather than the leaf's sub-skill
 lookup. Options and JSON support are command-specific: consult each command's
-help. The inspection example above supports JSON; health JSON remains
-unimplemented. A root help entry or a successful preflight does not prove that
-an operation completed.
+help. `inspect-db` and `check-health` support JSON.
 
 </details>
 

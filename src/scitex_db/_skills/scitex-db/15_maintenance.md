@@ -104,18 +104,22 @@ Large sample counts can still consume substantial memory.
 `database_path`, `exists`, `accessible`, `integrity`, `tables`, `issues`,
 `stats`, `recommendations` and `loadability`. A completed scan also adds
 `health_score` and `status`; early returns, such as a missing file, omit them.
-There are no `ok` or `fixed` keys. Existing-file scans currently depend on
-undeclared umbrella `scitex` imports in loadability helpers and can fail in a
-core-only install. The CLI preflight described in
-[10_cli-reference.md](10_cli-reference.md) reports that missing provider before
-scanning; it does not complete the health check.
+There are no `ok` or `fixed` keys.
+
+What `loadability` means, for every table:
+
+- `rows`: every value outside the BLOB columns can be read.
+- `arrays`: every array of `save_array` can be decoded and matches its stored hash.
+- `blobs`: every object of `save_blob` can be decoded. A pickle is decompressed
+  only, because loading it runs code; damage inside a pickle is not found.
+
+The whole file is read, so a large file takes long. Each fault is an entry of
+`issues` and makes the status `CRITICAL`. `fix_issues=True` repairs no damage.
 
 `batch_health_check` returns the per-path reports unchanged and logs a summary.
 Reports without a `status`, such as missing-file early returns, count as
 `Incomplete`; no healthy/critical classification or score is invented. Empty
 input returns an empty dictionary, and repeated paths retain one mapping entry.
-This does not complete existing-file scans: the provider, completed health
-checks and repair behavior remain unqualified.
 
 ## Disposable preview and apply example
 

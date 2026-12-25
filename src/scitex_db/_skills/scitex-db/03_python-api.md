@@ -20,7 +20,7 @@ and can resolve to `None` when they are absent.
 | `delete_duplicates` | Deprecated alias forwarding SQLite path arguments |
 | `delete_sqlite3_duplicates` | SQLite duplicate preview or explicit apply |
 | `inspect` | Return a list of SQLite table dictionaries |
-| `check_health` | SQLite health report; existing-file provider limitation below |
+| `check_health` | SQLite health report: structure, rows, arrays, blobs |
 | `batch_health_check` | Mapping of database paths to health reports |
 | `register_post_save_hook` | Register a callback for successful writes |
 | `register_post_load_hook` | Register a callback for successful reads |
@@ -182,11 +182,9 @@ in `tests/scitex_db/test__inspect.py` check result records and counts;
 preservation and explicit apply. See [15_maintenance.md](15_maintenance.md)
 for capped counts, BLOB samples, apply side effects and failure handling.
 
-`check_health` and `batch_health_check` are exported, but existing-file scans
-currently depend on umbrella `scitex` imports in loadability helpers. Core-only
-installation does not establish completed health or repair support. Missing-file
-reports can return early without a status or score; the maintenance guide
-describes that separate verified scope.
+`check_health` and `batch_health_check` read every row, array and blob of a file
+and need nothing beyond the core installation. A report on a missing file has no
+status or score. See [15_maintenance.md](15_maintenance.md).
 
 ## Observer registration
 

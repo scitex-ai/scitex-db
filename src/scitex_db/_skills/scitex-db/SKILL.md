@@ -45,7 +45,7 @@ This distribution ships `scitex_db`, not a `scitex` package or a `scitex.db`
 alias. A separately installed umbrella distribution owns any facade or command
 forwarding. Its installed behavior must be checked separately; this skill does
 not assert that the two import paths are the same module. Core-only import/CLI
-availability does not qualify an existing-file health scan or PostgreSQL server.
+availability does not qualify a PostgreSQL server.
 
 ## Sub-skills
 
