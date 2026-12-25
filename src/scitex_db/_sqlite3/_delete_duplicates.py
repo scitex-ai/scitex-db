@@ -124,6 +124,57 @@ def _determine_columns(
     return columns
 
 
+class DistinctRowsError(ValueError):
+    """Rows equal in the compared columns differ in a column that was left out."""
+
+
+def _quote(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _left_out_columns(
+    cursor: sqlite3.Cursor, table_name: str, compared: List[str]
+) -> List[str]:
+    """Data columns that are not compared; a lone INTEGER key is a row number."""
+    table_info = cursor.execute(f"PRAGMA table_info({_quote(table_name)})").fetchall()
+    keys = [col for col in table_info if col[5]]
+    surrogate = (
+        {keys[0][1]} if len(keys) == 1 and keys[0][2].upper() == "INTEGER" else set()
+    )
+    return [
+        col[1]
+        for col in table_info
+        if col[1] not in compared and col[1] not in surrogate
+    ]
+
+
+def _refuse_distinct_rows(
+    cursor: sqlite3.Cursor, table_name: str, compared: List[str]
+) -> None:
+    """Raise when the default column choice would delete rows that differ."""
+    if not compared:
+        return
+    table_sql = _quote(table_name)
+    group = ", ".join(_quote(col) for col in compared)
+    count = "SELECT COUNT(*) FROM (SELECT 1 FROM {} GROUP BY {})"
+    groups = cursor.execute(count.format(table_sql, group)).fetchone()[0]
+    differing = [
+        col
+        for col in _left_out_columns(cursor, table_name, compared)
+        if cursor.execute(
+            count.format(table_sql, f"{group}, {_quote(col)}")
+        ).fetchone()[0]
+        > groups
+    ]
+    if differing:
+        raise DistinctRowsError(
+            f"Refusing to delete from {table_name}: rows that are equal in "
+            f"({', '.join(compared)}) differ in ({', '.join(differing)}), which "
+            'columns="all" does not compare. Name the columns to compare, for '
+            "example columns=[...], to decide which rows count as duplicates."
+        )
+
+
 def _fetch_as_df(
     cursor: sqlite3.Cursor, columns: List[str], table_name: str
 ) -> pd.DataFrame:
@@ -170,9 +221,7 @@ def verify_duplicated_index(
         # transport and stay on stdout (sys.stdout.write is not flagged).
         sys.stdout.write(f"Expected duplicate entry: {tuple(duplicated_row)}\n")
         sys.stdout.write(f"Found entries: {entries}\n")
-        sys.stdout.write(
-            f"Verification {'succeeded' if is_verified else 'failed'}\n"
-        )
+        sys.stdout.write(f"Verification {'succeeded' if is_verified else 'failed'}\n")
 
     return select_query, is_verified
 
@@ -241,7 +290,10 @@ def delete_sqlite3_duplicates(
             conn.execute("BEGIN IMMEDIATE")
         cursor = conn.cursor()
 
+        default_columns = isinstance(columns, str) and columns == "all"
         columns = _determine_columns(cursor, table_name, columns, include_blob)
+        if default_columns:
+            _refuse_distinct_rows(cursor, table_name, columns)
         columns_str = ", ".join(columns)
 
         if dry_run:
@@ -266,38 +318,65 @@ def delete_sqlite3_duplicates(
                 "SELECT type FROM sqlite_master WHERE name=? COLLATE NOCASE",
                 (table_name,),
             ).fetchone()
-            if not target or target[0] != "table" or table_name.lower().startswith("sqlite_"):
-                raise ValueError("Apply requires an application table with a native ROWID")
+            if (
+                not target
+                or target[0] != "table"
+                or table_name.lower().startswith("sqlite_")
+            ):
+                raise ValueError(
+                    "Apply requires an application table with a native ROWID"
+                )
             table_info = cursor.execute(f"PRAGMA table_info({table_sql})").fetchall()
-            ascii_case = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
-            available = {column[1].translate(ascii_case): column[1] for column in table_info}
-            if not columns or any(column.translate(ascii_case) not in available for column in columns):
-                raise ValueError("Deduplication columns must name existing table columns")
+            ascii_case = str.maketrans(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"
+            )
+            available = {
+                column[1].translate(ascii_case): column[1] for column in table_info
+            }
+            if not columns or any(
+                column.translate(ascii_case) not in available for column in columns
+            ):
+                raise ValueError(
+                    "Deduplication columns must name existing table columns"
+                )
             rowid_alias = next(
-                (alias for alias in ("rowid", "_rowid_", "oid") if alias not in available),
+                (
+                    alias
+                    for alias in ("rowid", "_rowid_", "oid")
+                    if alias not in available
+                ),
                 None,
             )
             if rowid_alias is None:
-                raise ValueError("Cannot safely address native ROWIDs: all aliases are shadowed")
+                raise ValueError(
+                    "Cannot safely address native ROWIDs: all aliases are shadowed"
+                )
             # A native lookup rejects WITHOUT ROWID tables before any deletion.
             cursor.execute(f"SELECT {rowid_alias} FROM {table_sql} LIMIT 0")
             group_columns = ", ".join(
                 '"' + available[column.translate(ascii_case)].replace('"', '""') + '"'
                 for column in columns
             )
-            total_rows = cursor.execute(f"SELECT COUNT(*) FROM {table_sql}").fetchone()[0]
+            total_rows = cursor.execute(f"SELECT COUNT(*) FROM {table_sql}").fetchone()[
+                0
+            ]
             cursor.execute(
                 f"DELETE FROM {table_sql} WHERE {rowid_alias} NOT IN "
                 f"(SELECT MIN({rowid_alias}) FROM {table_sql} GROUP BY {group_columns})"
             )
             total_duplicates = cursor.rowcount
-            total_unique = cursor.execute(f"SELECT COUNT(*) FROM {table_sql}").fetchone()[0]
+            total_unique = cursor.execute(
+                f"SELECT COUNT(*) FROM {table_sql}"
+            ).fetchone()[0]
 
         log.info(f"Total rows processed: {total_rows}")
         log.info(f"Total rows remaining: {total_unique}")
         log.info(f"Total duplicates removed: {total_duplicates}")
 
         return total_rows, total_duplicates
+
+    except DistinctRowsError:
+        raise
 
     except Exception as error:
         log.error(f"An error occurred: {error}")

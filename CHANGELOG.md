@@ -7,6 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `delete_sqlite3_duplicates` with the default `columns="all"` raises `DistinctRowsError` when rows
+  that are equal in the compared columns differ in a column it leaves out: a primary key that is
+  not a lone INTEGER key, a BLOB column, a column ending in `_at`. Before, it deleted them: of
+  `ann 30, bob 30, cat 30` only `ann` was left. The preview refuses in the same way. To delete such
+  rows on purpose, name the columns, for example `columns=["age"]`.
+  Who should look at old data: anyone who ran it with `dry_run=False` and the default columns on a
+  table with a text or composite primary key (since 2026-05-09), a BLOB column or a `*_at` column.
+  Rows removed there were not duplicates; compare the table with a backup.
+
 ### Fixed
 
 - `scitex-db inspect-db` names the problem in one line when a table does not exist or the file is no
