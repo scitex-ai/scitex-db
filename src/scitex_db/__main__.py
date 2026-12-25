@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 
 import click
@@ -98,9 +99,12 @@ def inspect_db(ctx, db_path, tables, quiet, as_json):
     from ._inspect import inspect
 
     as_json = as_json or ctx.find_root().obj.get("as_json", False)
-    results = inspect(
-        db_path, table_names=list(tables) or None, verbose=not (quiet or as_json)
-    )
+    try:
+        results = inspect(
+            db_path, table_names=list(tables) or None, verbose=not (quiet or as_json)
+        )
+    except sqlite3.Error as exc:
+        raise click.ClickException(f"Cannot inspect {db_path}: {exc}") from exc
     if as_json:
         try:
             payload = json.dumps(results, indent=2, allow_nan=False)

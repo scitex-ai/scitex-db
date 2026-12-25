@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `scitex-db inspect-db` names the problem in one line when a table does not exist or the file is no
+  SQLite database. Before, it printed a traceback.
+
 ## [0.4.0] — 2026-12-25
 
 ### Added
