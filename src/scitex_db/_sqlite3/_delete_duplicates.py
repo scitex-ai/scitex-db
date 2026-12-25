@@ -124,6 +124,64 @@ def _determine_columns(
     return columns
 
 
+class NotDuplicatesError(ValueError):
+    """Rows that would be deleted differ in a column left out of the comparison."""
+
+
+def _quote_identifier(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _refuse_rows_that_differ_elsewhere(
+    cursor: sqlite3.Cursor, table_name: str, columns: List[str]
+) -> None:
+    """Refuse the default column choice when it would delete non-duplicates.
+
+    ``columns="all"`` leaves out the primary key, BLOB columns (unless
+    ``include_blob``) and columns ending in ``_at``. Only a surrogate
+    ``INTEGER PRIMARY KEY`` may differ between a deleted row and the row that
+    is kept: a difference in any other left-out column means the rows are no
+    duplicates.
+    """
+    if not columns:
+        return
+    table_sql = _quote_identifier(table_name)
+    table_info = cursor.execute(f"PRAGMA table_info({table_sql})").fetchall()
+    if not table_info:
+        # Without the columns nothing can be compared: never pass unchecked.
+        raise ValueError(f"Cannot read the columns of table {table_name!r}")
+    primary_key = [col for col in table_info if col[5]]
+    surrogate = (
+        primary_key[0][1]
+        if len(primary_key) == 1
+        and (primary_key[0][2] or "").strip().upper() == "INTEGER"
+        else None
+    )
+    left_out = [
+        col[1] for col in table_info if col[1] not in columns and col[1] != surrogate
+    ]
+    group_columns = ", ".join(_quote_identifier(col) for col in columns)
+    differing = []
+    for column in left_out:
+        column_sql = _quote_identifier(column)
+        # More than one value, or NULL beside a value, within one group.
+        found = cursor.execute(
+            f"SELECT 1 FROM {table_sql} GROUP BY {group_columns} "
+            f"HAVING COUNT(DISTINCT {column_sql}) > 1 "
+            f"OR (COUNT({column_sql}) > 0 AND COUNT({column_sql}) < COUNT(*)) "
+            "LIMIT 1"
+        ).fetchone()
+        if found:
+            differing.append(column)
+    if differing:
+        raise NotDuplicatesError(
+            f"Refusing to delete from {table_name}: rows that match in "
+            f"{', '.join(columns)} differ in columns left out of the comparison: "
+            f"{', '.join(differing)}. They are no duplicates. To delete on chosen "
+            f"columns anyway, name them, for example columns={columns!r}."
+        )
+
+
 def _fetch_as_df(
     cursor: sqlite3.Cursor, columns: List[str], table_name: str
 ) -> pd.DataFrame:
@@ -225,7 +283,14 @@ def delete_sqlite3_duplicates(
     Preview opens an existing SQLite file without rebuilding tables. Apply mode
     deletes duplicate native ROWIDs in one transaction, preserving table schema.
     Apply enables foreign keys and runs normal DELETE triggers/cascade actions.
-    Failures are logged and return ``(None, None)``.
+    Other failures are logged and return ``(None, None)``.
+
+    The default ``columns="all"`` compares the columns that are no primary
+    key, no BLOB (unless ``include_blob``) and do not end in ``_at``. When
+    rows that match in these columns differ in a left-out column other than
+    a surrogate ``INTEGER PRIMARY KEY``, preview and apply raise
+    ``NotDuplicatesError`` (a ``ValueError``) that names the columns, and
+    nothing is deleted. Columns given by name are used as given.
     """
     conn = None
     try:
@@ -241,7 +306,10 @@ def delete_sqlite3_duplicates(
             conn.execute("BEGIN IMMEDIATE")
         cursor = conn.cursor()
 
+        default_columns = isinstance(columns, str) and columns == "all"
         columns = _determine_columns(cursor, table_name, columns, include_blob)
+        if default_columns:
+            _refuse_rows_that_differ_elsewhere(cursor, table_name, columns)
         columns_str = ", ".join(columns)
 
         if dry_run:
@@ -299,6 +367,9 @@ def delete_sqlite3_duplicates(
 
         return total_rows, total_duplicates
 
+    except NotDuplicatesError:
+        # The refusal must reach the caller; nothing was deleted.
+        raise
     except Exception as error:
         log.error(f"An error occurred: {error}")
         return None, None

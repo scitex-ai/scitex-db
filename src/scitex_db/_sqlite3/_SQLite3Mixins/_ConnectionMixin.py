@@ -44,7 +44,8 @@ class _ConnectionMixin:
         mode: str = "rwc",
         timeout: float = 60.0,
     ):
-        self.lock = threading.Lock()
+        # Re-entrant: a batch or array write inside ``transaction()`` takes it again.
+        self.lock = threading.RLock()
         self._maintenance_lock = threading.Lock()
         self.db_path = db_path
         self.mode = mode

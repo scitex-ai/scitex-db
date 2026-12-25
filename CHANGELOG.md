@@ -7,6 +7,60 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-25
+
+### Added
+
+- `scitex_db.NotDuplicatesError`, the error `delete_sqlite3_duplicates()` raises, can be imported
+  from the package.
+
+### Fixed
+
+- `delete_sqlite3_duplicates()` with the default `columns="all"` no longer deletes rows that are
+  no duplicates. "all" compares the columns that are no primary key, no BLOB (unless
+  `include_blob=True`) and do not end in `_at`. When rows that match in these columns differ in a
+  left-out column other than a surrogate `INTEGER PRIMARY KEY`, preview and apply raise
+  `NotDuplicatesError` (a `ValueError`) that names the columns, and nothing is deleted. Before,
+  such rows were deleted. Default behaviour changes: the old result needs the columns by name, for
+  example `columns=["name", "value"]`; columns given by name are used as given, without this check.
+- `SQLite3.insert_many()` and `replace_many()` raise `ValueError` and write nothing when the rows
+  do not all have the same keys. Before, the columns came from the first row only: a value under
+  a key that only a later row had was dropped without notice, and a missing key was stored as
+  NULL. An error was chosen over the union of the keys: one statement writes all rows, and a
+  filled-in NULL would override the default of the column. Default behaviour changes: rows with
+  different keys now raise. PostgreSQL `insert_many()` checks every record against the first one
+  before the first batch is sent; before, each batch took the columns from its own first record.
+- `SQLite3.update_many()` refuses a call without `where` with `ValueError` and changes no row.
+  Before, every input row was written to the whole table and the last one won, so all rows
+  ended with the same values. Default behaviour changes: a call without `where` now raises;
+  give the predicate, for example `where="id = ?"`. An empty row list is still a no-op.
+  With several rows, a `where` that does not depend on the row (`"1=1"`, `"active = 1"`) is refused
+  for the same reason; rows with different keys are refused as in `insert_many()`. The value of
+  each `?` is the row's value of the column in front of it, also without spaces (`"id=?"`).
+- `SQLite3.transaction()` undoes everything written in the block when the block fails. Before,
+  `executemany()`, `save_blob()` and `autocommit=True` committed in the middle, so earlier rows and
+  earlier batches of `insert_many()` stayed. A batch, table or array write inside `transaction()`
+  waited for ever on a lock the block already held; it now joins the transaction. An inner failure
+  that the caller handles undoes the inner write only.
+- numpy scalars are stored as numbers or text. Before, `np.int64(3)` and `np.float32(0.5)` were
+  stored as raw bytes, and `WHERE id = 3` did not find the row. Rows written before keep their
+  bytes. Named parameters (a `dict`) are converted too.
+- `SQLite3.save_array()` honours `where` and every id in `ids`. Before, `where` was ignored and a
+  new row was inserted, only the first id was updated, and an id without a row reported success.
+  A selection without a row now raises `ValueError`. `save_arrays()` takes `where` too.
+- Object, masked and structured arrays: `save_blob()` keeps their values and mask; `save_array()`
+  refuses them with `ValueError`. Before, object arrays were stored as memory addresses and could
+  not be read back, and a mask was dropped.
+- `SQLite3.load_array()` returns rows in the order of a list of `ids`, and raises `ValueError` when an
+  integer column has NULL rows. Before, the rows came in table order and NULL became
+  -9223372036854775808. Tables without an `id` column still load.
+- `SQLite3.load_blob(key=..., where=...)` puts the condition in brackets. Before, an `OR` in `where`
+  could return the blob of another key.
+- `SQLite3.get_rows(columns=...)` raises `sqlite3.OperationalError` for a column the table does not
+  have. Before, the column came back filled with its own name.
+- `scitex-db inspect-db` names the problem in one line when a table does not exist or the file is no
+  SQLite database. Before, it printed a traceback.
+
 ## [0.4.0] — 2026-12-25
 
 ### Added

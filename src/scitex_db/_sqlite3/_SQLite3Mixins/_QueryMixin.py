@@ -15,6 +15,7 @@ import re
 import sqlite3
 from typing import List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
 from ..._observers import fire_post_load, fire_post_save
@@ -151,13 +152,32 @@ def _cte_leads_to_write(sql: str) -> bool:
     return False
 
 
+def _plain_value(value):
+    """Return a value SQLite stores with its meaning.
+
+    sqlite3 binds an unknown object through its buffer, so a numpy integer
+    would be stored as raw bytes and ``WHERE id = 3`` would not find it.
+    """
+    if isinstance(value, pd.Timestamp):
+        return str(value)
+    if isinstance(value, (np.datetime64, np.timedelta64)):
+        return str(value)
+    if isinstance(value, np.longdouble):
+        return float(value)
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
 class _QueryMixin:
     """Query execution functionality"""
 
     def _sanitize_parameters(self, parameters):
-        """Convert pandas Timestamp objects to strings"""
+        """Convert timestamps to text and numpy scalars to Python values."""
         if isinstance(parameters, (list, tuple)):
-            return [str(p) if isinstance(p, pd.Timestamp) else p for p in parameters]
+            return [_plain_value(p) for p in parameters]
+        if isinstance(parameters, dict):
+            return {key: _plain_value(p) for key, p in parameters.items()}
         return parameters
 
     def execute(
@@ -182,8 +202,12 @@ class _QueryMixin:
 
         try:
             parameters = self._sanitize_parameters(parameters)
+            # Asked before the write, which may itself open an implicit one.
+            in_transaction = self._in_explicit_transaction()
             self.cursor.execute(query, parameters)
-            if self.autocommit:
+            if is_write and _leading_keyword(query) == "BEGIN":
+                self._transaction_is_explicit = in_transaction = True
+            if self.autocommit and not in_transaction:
                 self.conn.commit()
                 self.cursor.execute("PRAGMA wal_checkpoint(PASSIVE)")
                 # self.cursor.execute("PRAGMA wal_checkpoint(FULL)")
@@ -216,8 +240,10 @@ class _QueryMixin:
 
         try:
             parameters = [self._sanitize_parameters(p) for p in parameters]
+            in_transaction = self._in_explicit_transaction()
             self.cursor.executemany(query, parameters)
-            self.conn.commit()
+            if not in_transaction:
+                self.conn.commit()
             if is_write:
                 fire_post_save(self.db_path, query, parameters)
             else:
