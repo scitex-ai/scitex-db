@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-25
+
 ### Added
 
 - `deploy/postgres/backup/basebackup-primary.sh` with a weekly timer: a full physical copy of the
@@ -21,6 +23,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   always answered "loadable". Now every array and blob is decoded, arrays are compared with their
   stored hash, and the issue names table, column and value. Pickles are not loaded.
 - A file with unreadable data or a failed integrity check is `CRITICAL`; it could be `HEALTHY`.
+- A file of 0 bytes is `ISSUES_FOUND`, and one shorter than a SQLite header is `CRITICAL`. Both were
+  `HEALTHY`, because SQLite opens them as new databases.
 - Table names that need quoting no longer end the scan.
 
 ### Changed

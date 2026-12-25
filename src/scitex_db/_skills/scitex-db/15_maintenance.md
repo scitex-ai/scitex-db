@@ -115,11 +115,11 @@ What `loadability` means, for every table:
 
 The whole file is read, so a large file takes long. Each fault is an entry of
 `issues` and makes the status `CRITICAL`. `fix_issues=True` repairs no damage.
+A file of 0 bytes is `ISSUES_FOUND`: it may be new, or its data is lost.
 
 `batch_health_check` returns the per-path reports unchanged and logs a summary.
-Reports without a `status`, such as missing-file early returns, count as
-`Incomplete`; no healthy/critical classification or score is invented. Empty
-input returns an empty dictionary, and repeated paths retain one mapping entry.
+Reports without a `status` (missing file) count as `Incomplete`. Empty input
+returns an empty dictionary, and repeated paths give one entry.
 
 ## Disposable preview and apply example
 
