@@ -5,7 +5,26 @@ All notable changes to `scitex-db` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0] — 2026-12-25
+
+### Fixed
+
+- `reorder_columns()`, `sort_columns()`, `drop_columns()` and `drop_column(force_recreate=True)`
+  on SQLite keep UNIQUE, CHECK, COLLATE, REFERENCES, AUTOINCREMENT, generated columns, indexes and
+  triggers. Before, they returned `True` and the new table had lost them, so rows that the table
+  had refused were accepted.
+- These functions work with column names that need quotes, and no longer roll back the writes of
+  an open transaction: inside one they change nothing and return `False`.
+
+- The SQLite to PostgreSQL preflight accounts for table constraints. A UNIQUE constraint is carried
+  as a unique index. CHECK, foreign keys, COLLATE, generated columns and a UNIQUE that ignores case
+  are named as not carried, and the verdict is NOT READY until they are declined by name with a
+  reason (`excluded_objects`). Before, they were lost and the verdict was READY.
+
+### Changed
+
+- A column that a constraint, an index or a trigger uses is not dropped by `drop_columns()` and
+  `drop_column(force_recreate=True)`; they return `False`, as `drop_column()` already did.
 
 ## [0.5.0] — 2026-12-25
 

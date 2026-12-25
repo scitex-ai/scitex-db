@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator, Sequence
 
+from .._sqlite3._rebuild_table import clauses, split_create_table
 from ._ddl import Column
 
 __all__ = [
@@ -42,6 +43,7 @@ __all__ = [
     "columns_with_nul",
     "nul_findings",
     "connect_readonly",
+    "list_constraints",
     "list_indexes",
     "list_tables",
     "list_triggers",
@@ -148,6 +150,72 @@ def list_indexes(conn: sqlite3.Connection) -> tuple[SchemaObject, ...]:
     source in a way nobody declared.
     """
     return _list_schema_objects(conn, "index")
+
+
+def list_constraints(conn: sqlite3.Connection) -> tuple[SchemaObject, ...]:
+    """What a table guarantees beyond its columns, NOT NULL and primary key.
+
+    ``PRAGMA table_info`` reports none of it, so a destination built from the
+    columns alone accepts the duplicate or the negative value that the source
+    refuses, and a generated column is missing without a word.
+
+    A UNIQUE constraint comes back as the unique index that means the same in
+    PostgreSQL, so it is carried like any other index. CHECK, foreign keys,
+    COLLATE and generated columns are SQLite expressions or rules whose
+    PostgreSQL form is a judgement: they come back with a kind that has no
+    translation, so the preflight names them and the caller decides.
+    """
+    found: list[SchemaObject] = []
+
+    def add(table: str, name: str, kind: str, sql: str) -> None:
+        taken = {obj.name for obj in found}
+        unique, number = name, 2
+        while unique in taken:
+            unique, number = f"{name}_{number}", number + 1
+        found.append(SchemaObject(name=unique, table=table, kind=kind, sql=sql))
+
+    sources = conn.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name"
+    ).fetchall()
+    for source in sources:
+        table = source["name"]
+        if str(table).startswith(_INTERNAL_PREFIX):
+            continue
+        try:
+            columns, constraints, _ = split_create_table(source["sql"])
+        except ValueError:  # a virtual table has no column list of its own
+            continue
+        for row in conn.execute(f'PRAGMA index_list("{table}")').fetchall():
+            if row["origin"] != "u":
+                continue
+            keys = [
+                key
+                for key in conn.execute(f'PRAGMA index_xinfo("{row["name"]}")')
+                if key["key"]
+            ]
+            names = [key["name"] for key in keys]
+            name = "_".join([table, *names, "key"])
+            if {key["coll"] for key in keys} == {"BINARY"}:
+                sql = f"CREATE UNIQUE INDEX {name} ON {table} ({', '.join(names)})"
+                add(table, name, "index", sql)
+            else:
+                add(table, name, "unique constraint", f"UNIQUE ({', '.join(names)})")
+        for column, definition in columns:
+            for kind, word in (
+                ("collation", "COLLATE"),
+                ("check", "CHECK"),
+                ("foreign key", "REFERENCES"),
+                ("generated column", "AS"),
+            ):
+                if word in clauses(definition):
+                    suffix = kind.replace(" ", "_")
+                    add(table, f"{table}_{column}_{suffix}", kind, definition)
+        for constraint in constraints:
+            for kind, word in (("check", "CHECK"), ("foreign key", "FOREIGN")):
+                if word in clauses(constraint):
+                    suffix = kind.replace(" ", "_")
+                    add(table, f"{table}_{suffix}", kind, constraint)
+    return tuple(found)
 
 
 def read_columns(conn: sqlite3.Connection, table: str) -> tuple[Column, ...]:
