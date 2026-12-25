@@ -5,6 +5,16 @@ All notable changes to `scitex-db` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- PostgreSQL `dataframe_to_sql`: the default `if_exists="fail"` never looked
+  whether the table exists, so a second call doubled the rows. It now raises
+  `ValueError` for an existing table, and creates a missing one.
+- PostgreSQL `dataframe_to_sql`: a time column with a zone became `TIMESTAMP`
+  and lost the zone. It is now `TIMESTAMPTZ`.
+
 ## [0.6.0] — 2026-12-25
 
 ### Fixed
