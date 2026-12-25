@@ -143,9 +143,11 @@ def test_a_server_with_thousands_of_files_can_be_copied(cluster, lane):
         "if i % 500 = 0 then commit; end if; end loop; end $$"
     )
     client = ["docker", "exec", cluster, "psql", "-h", "127.0.0.1", "-U", "copier"]
-    subprocess.run(client + ["-qc", many], check=True, capture_output=True)
+    subprocess.run(client + ["-qc", "create database many"], check=True)
+    subprocess.run(client + ["-d", "many", "-qc", many], check=True)
     # Act
     done = lane(container=cluster)
+    subprocess.run(client + ["-qc", "drop database many"], check=True)
     # Assert
     assert done.returncode == 0, done.stdout + done.stderr
 
