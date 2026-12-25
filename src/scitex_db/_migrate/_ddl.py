@@ -172,7 +172,9 @@ def create_table_ddl(table: str, columns: Sequence[Column]) -> str:
     source schema by eye, which is how a human reviews a translation.
 
     NOT NULL, PRIMARY KEY, LITERAL defaults and rowid-alias identity are
-    carried. CHECK constraints and foreign keys remain out of scope.
+    carried here. :func:`._introspect.list_constraints` accounts for the rest:
+    UNIQUE is carried as an index; CHECK, foreign keys, COLLATE and generated
+    columns are named by the preflight, which is then not ready.
 
     THIS USED TO CARRY NOT NULL AND DROP EVERY DEFAULT, which is a worse
     combination than dropping both. A ``NOT NULL DEFAULT 0`` column arrived as

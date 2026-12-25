@@ -16,6 +16,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - These functions work with column names that need quotes, and no longer roll back the writes of
   an open transaction: inside one they change nothing and return `False`.
 
+- The SQLite to PostgreSQL preflight accounts for table constraints. A UNIQUE constraint is carried
+  as a unique index. CHECK, foreign keys, COLLATE, generated columns and a UNIQUE that ignores case
+  are named as not carried, and the verdict is NOT READY until they are declined by name with a
+  reason (`excluded_objects`). Before, they were lost and the verdict was READY.
+
 ### Changed
 
 - A column that a constraint, an index or a trigger uses is not dropped by `drop_columns()` and

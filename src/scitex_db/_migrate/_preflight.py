@@ -38,6 +38,7 @@ from ._introspect import (
     NulFinding,
     SchemaObject,
     connect_readonly,
+    list_constraints,
     list_indexes,
     list_tables,
     list_triggers,
@@ -342,7 +343,7 @@ def preflight(
         declined: list[tuple[SchemaObject, str]] = []
         declared = dict(excluded_objects or {})
         migrating = set(tables_to_migrate(plan))
-        for obj in list_triggers(conn) + list_indexes(conn):
+        for obj in list_triggers(conn) + list_indexes(conn) + list_constraints(conn):
             # A caller may DECLINE an object with a stated reason -- the same
             # rule tables already live under, one level down: every object is
             # carried, or excluded FOR A REASON, and nothing is merely absent.
