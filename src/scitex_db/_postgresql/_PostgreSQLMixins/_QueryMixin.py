@@ -3,9 +3,7 @@
 # Timestamp: "2025-02-27 22:15:24 (ywatanabe)"
 # File: src/scitex_db/_postgresql/_PostgreSQLMixins/_QueryMixin.py
 
-THIS_FILE = (
-    "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_PostgreSQLMixins/_QueryMixin.py"
-)
+THIS_FILE = __file__
 
 from typing import List, Dict, Any, Optional, Union, Tuple
 from ..._BaseMixins._BaseQueryMixin import _BaseQueryMixin

@@ -11,7 +11,7 @@ __DIR__ = os.path.dirname(__FILE__)
 
 # Time-stamp: "2024-11-29 04:33:58 (ywatanabe)"
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_SQLite3Mixins/_ConnectionMixin.py"
+THIS_FILE = __file__
 
 """
 1. Functionality:

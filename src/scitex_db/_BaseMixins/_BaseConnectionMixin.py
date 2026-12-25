@@ -3,9 +3,7 @@
 # Time-stamp: "2024-11-25 06:02:43 (ywatanabe)"
 # File: ./scitex_repo/src/scitex/db/_BaseMixins/_BaseConnectionMixin.py
 
-THIS_FILE = (
-    "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_BaseMixins/_BaseConnectionMixin.py"
-)
+THIS_FILE = __file__
 
 import threading
 from typing import Optional

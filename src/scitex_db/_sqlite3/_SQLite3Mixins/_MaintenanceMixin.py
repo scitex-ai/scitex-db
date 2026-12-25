@@ -3,9 +3,7 @@
 # Time-stamp: "2024-11-25 01:37:20 (ywatanabe)"
 # File: ./scitex_repo/src/scitex/db/_SQLite3Mixins/_MaintenanceMixin.py
 
-THIS_FILE = (
-    "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_SQLite3Mixins/_MaintenanceMixin.py"
-)
+THIS_FILE = __file__
 
 import contextlib
 import os

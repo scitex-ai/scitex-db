@@ -11,7 +11,7 @@ name: ci
 # Pin the actual production commit qualified after the ordinary source merge;
 # runner-group SHA admission must not assume branch/SHA alias equivalence.
 #
-# Runner policy (operator 2026-10-03): company compute02/03/04 runners are
+# Runner policy (operator 2026-10-03): the company's own runners are
 # organization-only and require confirmed original actor, triggering actor
 # and same-repository PR author membership. Forks and unknown membership
 # run on GitHub-hosted hardware. Pass the repository/org CI_RUNS_ON preference

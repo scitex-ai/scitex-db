@@ -3,7 +3,7 @@
 # Time-stamp: "2024-11-25 02:00:06 (ywatanabe)"
 # File: ./scitex_repo/src/scitex/db/_postgresql/_PostgreSQL.py
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_postgresql/_PostgreSQL.py"
+THIS_FILE = __file__
 
 from typing import List, Optional
 

@@ -13,7 +13,7 @@ __DIR__ = os.path.dirname(__FILE__)
 
 from typing import Union
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_SQLite3Mixins/_RowMixin.py"
+THIS_FILE = __file__
 
 import sqlite3
 from typing import List, Optional

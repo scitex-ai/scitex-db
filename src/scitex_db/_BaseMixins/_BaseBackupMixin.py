@@ -3,7 +3,7 @@
 # Timestamp: "2025-02-27 22:16:38 (ywatanabe)"
 # File: src/scitex_db/_BaseMixins/_BaseBackupMixin.py
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_BaseMixins/_BaseBackupMixin.py"
+THIS_FILE = __file__
 
 from typing import Optional
 

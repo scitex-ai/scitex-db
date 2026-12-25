@@ -3,9 +3,7 @@
 # Time-stamp: "2024-11-24 23:06:03 (ywatanabe)"
 # File: ./scitex_repo/src/scitex/db/_PostgreSQLMixins/_BackupMixin.py
 
-THIS_FILE = (
-    "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_PostgreSQLMixins/_BackupMixin.py"
-)
+THIS_FILE = __file__
 
 import subprocess
 import os

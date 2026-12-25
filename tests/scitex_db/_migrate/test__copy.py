@@ -44,7 +44,7 @@ PLAN = (
     TablePlan("tasks", Disposition.MIGRATE),
     TablePlan("mirror_hashes", Disposition.EXCLUDE, "no second store to mirror"),
 )
-QUIET = Quiescence(mechanism="operator", stated_by="ywatanabe")
+QUIET = Quiescence(mechanism="operator", stated_by="release-team")
 WHOLE = StoreScope(database_is_whole_store=True, stated_by="test")
 
 
@@ -115,7 +115,7 @@ def test_quiescence_refuses_a_blank_mechanism():
     # Arrange -- recording HOW writes stopped is the audit trail
     mechanism = "   "
     # Act
-    claimant = "ywatanabe"
+    claimant = "release-team"
     # Assert
     with pytest.raises(MigrationRefused, match="no mechanism named"):
         Quiescence(mechanism=mechanism, stated_by=claimant)
