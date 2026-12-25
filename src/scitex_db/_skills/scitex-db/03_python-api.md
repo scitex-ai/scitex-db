@@ -27,8 +27,6 @@ and can resolve to `None` when they are absent.
 | `__version__` | Installed distribution version string |
 
 The export list and lazy targets are owned by `src/scitex_db/__init__.py`.
-Export presence does not establish a working PostgreSQL service or a completed
-health scan.
 
 ## Backend classes
 
@@ -57,7 +55,6 @@ can catch the native subclass. Successful result formats are unchanged.
 Source owner: `_SQLite3Mixins/_RowMixin.py::get_rows`; native failure,
 continued-read and format controls:
 `tests/scitex_db/_sqlite3/_SQLite3Mixins/test__RowMixin_errors.py`.
-This does not establish PostgreSQL error parity or change SQL construction.
 
 ## SQLite batches
 
@@ -65,11 +62,11 @@ This does not establish PostgreSQL error parity or change SQL construction.
 input rows, without batch INSERT/REPLACE. A `where` that cannot be
 evaluated for a row raises `ValueError` and writes nothing.
 These and `update_many` return `None` for an empty list if the table exists.
-`update_many` raises `ValueError` for rows without a `where`.
-`insert_many`/`replace_many` raise `ValueError` if rows have different keys.
+`update_many` needs a `where` that binds each row (`"id = ?"`); all three
+raise `ValueError` if row keys differ.
 All need a positive, non-bool integer `batch_size`; others are refused before
 SQL or transaction entry.
-Transaction policy is unchanged; atomicity is not guaranteed.
+Transaction policy is unchanged; no atomicity is guaranteed.
 See [13_mixins.md](13_mixins.md#sqlite-batch-size-preconditions) for limits,
 owners and native controls.
 
@@ -149,10 +146,9 @@ With the default `verbose=True`, it also logs a human-readable summary.
 `delete_sqlite3_duplicates(path, table_name, ...)` previews read-only by default
 and returns `(total_rows, duplicate_rows)`. Writing requires explicit
 `dry_run=False`; failures log and return `(None, None)`. With the default
-`columns="all"`, preview and apply raise `NotDuplicatesError` (a `ValueError`)
-when rows that match in the compared columns differ in a left-out column other
-than a surrogate `INTEGER PRIMARY KEY`; columns given by name are used as
-given. The deprecated
+`columns="all"` it raises `NotDuplicatesError` (a `ValueError`) if matching
+rows differ in a left-out column other than an `INTEGER PRIMARY KEY`; named
+columns are used as given. The deprecated
 `delete_duplicates` alias emits `DeprecationWarning` and forwards the same
 arguments. It is not a backend-agnostic deduplication API.
 
