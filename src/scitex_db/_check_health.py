@@ -20,6 +20,8 @@ from ._loadability import array_faults, blob_faults, find_faults, quote, row_fau
 
 log = slogging.getLogger(__name__)
 
+_SQLITE_HEADER_BYTES = 100
+
 
 def check_health(
     db_path: str, verbose: bool = True, fix_issues: bool = False
@@ -58,7 +60,14 @@ def check_health(
         return results
 
     results["exists"] = True
-    results["stats"]["file_size_mb"] = os.path.getsize(db_path) / (1024 * 1024)
+    file_size = os.path.getsize(db_path)
+    results["stats"]["file_size_mb"] = file_size / (1024 * 1024)
+
+    # SQLite opens a file without a complete header as a new, empty database
+    if file_size == 0:
+        results["issues"].append("File is empty (0 bytes): new, or its data is lost")
+    elif file_size < _SQLITE_HEADER_BYTES:
+        results["issues"].append(f"Not a database: the file has only {file_size} bytes")
 
     try:
         with closing(sqlite3.connect(db_path, timeout=10.0)) as conn, conn:
@@ -182,6 +191,8 @@ def check_health(
     # Data that cannot be read is never "healthy", however short the list is
     if results["integrity"] != "OK" or not all(results["loadability"].values()):
         health_score = min(health_score, 40)
+    if file_size < _SQLITE_HEADER_BYTES:
+        health_score = min(health_score, 40 if file_size else 60)
     health_score = max(0, health_score)
 
     results["health_score"] = health_score

@@ -105,3 +105,16 @@ def test_file_that_is_no_database_is_critical(tmp_path):
     report = check_health(str(path), verbose=False)
     # Assert
     assert report["status"] == "CRITICAL"
+
+
+@pytest.mark.parametrize(
+    "content, status", [(b"", "ISSUES_FOUND"), (b"x", "CRITICAL"), (b"x" * 99, "CRITICAL")]
+)
+def test_file_without_a_header_is_not_healthy(tmp_path, content, status):
+    # Arrange
+    path = tmp_path / "short.db"
+    path.write_bytes(content)
+    # Act
+    report = check_health(str(path), verbose=False)
+    # Assert
+    assert report["status"] == status
