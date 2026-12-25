@@ -7,6 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-25
+
+### Changed
+
+These follow from the repairs below and can change what existing code does:
+
+- PostgreSQL `dataframe_to_sql()` raises for an existing table unless `if_exists`
+  is "append" or "replace".
+- PostgreSQL refuses a transaction inside an open one. `load_from_csv()` and
+  `save_array()` open their own.
+- `load_from_csv()` on SQLite stores NA or None in a text column as text, not NULL.
+
 ### Fixed
 
 - SQLite `save_to_csv()` and `load_from_csv()` keep the values: "007" came back as
