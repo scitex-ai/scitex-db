@@ -20,7 +20,7 @@ def source(tmp_path, request):
             "INSERT INTO t VALUES ('a', ?, ?)",
             [(None, 1), (None, 2), ("x", 3), ("y", 4), ("z", 5)],
         )
-    return path, key.split(", ")
+    yield path, key.split(", ")
 
 
 @pytest.mark.parametrize("batch_size", [1, 2, 3])
