@@ -4,14 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-db"
-version = "0.7.0"
+version = "0.7.1"
 description = "Database utilities for scientific computing with SQLite3 and PostgreSQL"
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.10"
-authors = [
-    { name = "Yusuke Watanabe", email = "ywatanabe@scitex.ai" }
-]
+authors = [{ name = "SciTeX" }]
 keywords = [
     "database",
     "sqlite3",
@@ -60,6 +58,7 @@ dev = [
 ]
 docs = [
     "sphinx>=7.0",
+    "tomli; python_version < '3.11'",
     "sphinx-rtd-theme>=2.0",
     "myst-parser>=2.0",
     "sphinx-copybutton>=0.5",
@@ -102,9 +101,9 @@ scitex-db = "scitex_db"
 db = "scitex_db._linter_plugin:get_plugin"
 
 [project.urls]
-Homepage = "https://github.com/ywatanabe1989/scitex-db"
-Repository = "https://github.com/ywatanabe1989/scitex-db.git"
-Issues = "https://github.com/ywatanabe1989/scitex-db/issues"
+Homepage = "https://github.com/scitex-ai/scitex-db"
+Repository = "https://github.com/scitex-ai/scitex-db.git"
+Issues = "https://github.com/scitex-ai/scitex-db/issues"
 Documentation = "https://scitex-db.readthedocs.io"
 
 [tool.hatch.build.targets.wheel]

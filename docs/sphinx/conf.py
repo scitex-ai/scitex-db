@@ -1,22 +1,23 @@
 """Sphinx configuration for scitex-db documentation."""
 
-import os
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.abspath("../../src"))
+try:
+    from tomllib import loads
+except ModuleNotFoundError:  # Python 3.10
+    from tomli import loads
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 # -- Project information -----------------------------------------------------
 
 project = "SciTeX DB"
-copyright = "2026, Yusuke Watanabe"
-author = "Yusuke Watanabe"
+copyright = "2026, SciTeX"
+author = "SciTeX"
 
-try:
-    from importlib.metadata import version as _get_version
-
-    release = _get_version("scitex-db")
-except Exception:
-    release = "0.0.0"
+project_file = Path(__file__).resolve().parents[2] / "pyproject.toml"
+release = loads(project_file.read_text(encoding="utf-8"))["project"]["version"]
 
 # -- General configuration ---------------------------------------------------
 
@@ -42,7 +43,7 @@ autodoc_default_options = {
 }
 
 # Mock optional / heavy deps so autodoc never fails on missing imports.
-autodoc_mock_imports = ['numpy', 'pandas', 'scitex_core', 'sqlalchemy', 'psycopg2']
+autodoc_mock_imports = ["numpy", "pandas", "scitex_core", "sqlalchemy", "psycopg2"]
 
 autosummary_generate = True
 
@@ -80,12 +81,13 @@ html_theme_options = {
 }
 
 html_static_path = ["_static"]
+html_copy_source = False
 html_title = f"{project} v{release}"
 html_short_title = project
 
 html_context = {
     "display_github": True,
-    "github_user": "ywatanabe1989",
+    "github_user": "scitex-ai",
     "github_repo": "scitex-db",
     "github_version": "develop",
     "conf_py_path": "/docs/sphinx/",

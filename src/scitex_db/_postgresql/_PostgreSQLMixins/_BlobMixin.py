@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Timestamp: "2025-02-27 22:14:45 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex_dev/src/scitex/db/_PostgreSQLMixins/_BlobMixin.py
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_PostgreSQLMixins/_BlobMixin.py"
+
+from ast import literal_eval
 
 import psycopg2
 import numpy as np
@@ -44,16 +43,10 @@ class _BlobMixin(_BaseBlobMixin):
                 if ids is not None:
                     if isinstance(ids, int):
                         ids = [ids]
-                        data = [data]
-                    if len(ids) == 0 or len(ids) != len(data):
+                    if len(ids) == 0 or len(ids) != len(arrays):
                         raise ValueError("Nonempty ids must match the number of arrays")
 
-                    for id_, arr in zip(ids, data):
-                        if not isinstance(arr, np.ndarray):
-                            raise ValueError(
-                                f"Element for id {id_} must be a NumPy array"
-                            )
-
+                    for id_, arr in zip(ids, arrays):
                         binary = psycopg2.Binary(arr.tobytes())
                         columns = [
                             column,
@@ -114,6 +107,8 @@ class _BlobMixin(_BaseBlobMixin):
                 query = f"SELECT id FROM {table_name}"
                 if where:
                     query += f" WHERE {where}"
+                if order_by:
+                    query += f" ORDER BY {order_by}"
                 self.execute(query)
                 ids = [row[0] for row in self.cursor.fetchall()]
             elif isinstance(ids, int):
@@ -129,8 +124,6 @@ class _BlobMixin(_BaseBlobMixin):
                 condition = f"WHERE id IN ({placeholders})"
                 if where:
                     condition += f" AND ({where})"
-                if order_by:
-                    condition += f" ORDER BY {order_by}"
 
                 query = f"SELECT id, {column}"
                 try:
@@ -150,7 +143,7 @@ class _BlobMixin(_BaseBlobMixin):
                             id_val, blob, dtype_str, shape_str = result
                             data = np.frombuffer(
                                 bytes(blob), dtype=np.dtype(dtype_str)
-                            ).reshape(eval(shape_str))
+                            ).reshape(literal_eval(shape_str))
                         else:
                             id_val, blob = result
                             data = (
@@ -182,7 +175,7 @@ class _BlobMixin(_BaseBlobMixin):
         binary_data = bytes(binary_data)
         if dtype_str and shape_str:
             return np.frombuffer(binary_data, dtype=np.dtype(dtype_str)).reshape(
-                eval(shape_str)
+                literal_eval(shape_str)
             )
         elif dtype and shape:
             return np.frombuffer(binary_data, dtype=dtype).reshape(shape)

@@ -33,7 +33,7 @@ from scitex_db.store._url import (
     resolve_store,
 )
 
-_DSN = "postgresql://cards:secret@db.internal:5432/cards"
+_DSN = "postgresql://example_user@db.example.invalid:5432/example_db"
 _ENV = "SCITEX_TEST_STORE_URL"
 
 

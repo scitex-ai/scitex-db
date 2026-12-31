@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2027-01-01
+
 ### Fixed
 
 - Default SQLite deduplication refuses differences in generated columns, case-insensitive omitted text, and non-rowid integer keys. Migration also recognizes these keys correctly.
@@ -15,6 +17,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - PostgreSQL batch inserts accept NumPy integer and floating-point values through the driver’s native number adapters.
 - SQLite migration reads continue past NULL keys at batch boundaries, and preflight identifies NULL primary keys that PostgreSQL would reject.
 - PostgreSQL `load_array()` applies `where` when filtering by explicit IDs.
+- Rebuilt the bundled HTML documentation and replaced deployment examples with portable templates.
 - `get_rows()` preserves large integers alongside NULL or fractional values on both backends, and SQLite CSV imports keep them in untyped columns.
 
 ## [0.7.0] — 2026-12-25

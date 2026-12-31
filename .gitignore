@@ -36,3 +36,7 @@ docs/sphinx/_build/
 .venv/
 .venv
 .worktrees/
+
+# Sphinx build intermediates
+.doctrees/
+.buildinfo

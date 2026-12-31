@@ -5,6 +5,7 @@ after upgrading scitex-dev to refresh any pin in [dev].
 """
 
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -22,6 +23,8 @@ def test_audit_all_for_scitex_db_reports_no_violations():
     from scitex_dev.testing import audit_all_for_package
 
     # Act
-    result = audit_all_for_package("scitex-db")
+    result = audit_all_for_package(
+        "scitex-db", path=Path(__file__).resolve().parents[2]
+    )
     # Assert
     assert result is None

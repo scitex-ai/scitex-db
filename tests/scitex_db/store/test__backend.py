@@ -26,7 +26,7 @@ import pytest
 from scitex_db.store._backend import BackendReport, describe_backend
 from scitex_db.store._url import POSTGRESQL, SQLITE, StoreLocation
 
-_DSN = "postgresql://cards@db.internal:5432/cards"
+_DSN = "postgresql://example_user@db.example.invalid:5432/example_db"
 
 
 class _FakePostgresCursor:

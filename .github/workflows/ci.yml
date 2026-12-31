@@ -11,15 +11,8 @@ name: ci
 # Pin the actual production commit qualified after the ordinary source merge;
 # runner-group SHA admission must not assume branch/SHA alias equivalence.
 #
-# Runner policy (operator 2026-10-03): company compute02/03/04 runners are
-# organization-only and require confirmed original actor, triggering actor
-# and same-repository PR author membership. Forks and unknown membership
-# run on GitHub-hosted hardware. Pass the repository/org CI_RUNS_ON preference
-# to the authoritative reusable admission workflow; the preference and labels
-# confer no authorization. An absent variable defaults to ubuntu-latest.
-# Checks of public repositories may run on GitHub's free machines (operator,
-# 2026-12-25): CI_CHECKS_RUNS_ON moves the checks alone, in one place for the
-# organization. The release workflow keeps CI_RUNS_ON and is not affected.
+# Job routing uses the organization CI_CHECKS_RUNS_ON setting and defaults
+# to GitHub-hosted Ubuntu 24.04.
 #
 # Required-status-check contexts (branch protection must reference these;
 # under workflow_call GitHub renders "<caller-job-id> / <reusable job name>"):
@@ -62,24 +55,24 @@ jobs:
   pytest-matrix:
     uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@c27bf18f5c6495d601c3d97c409bddc1c8a3537b
     with:
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   import-smoke:
     uses: scitex-ai/.github/.github/workflows/import-smoke.yml@c27bf18f5c6495d601c3d97c409bddc1c8a3537b
     with:
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
 
   quality-audit:
     uses: scitex-ai/.github/.github/workflows/quality-audit.yml@c27bf18f5c6495d601c3d97c409bddc1c8a3537b
     with:
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
 
   rtd-sphinx-build:
     uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@c27bf18f5c6495d601c3d97c409bddc1c8a3537b
     with:
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
       fail_on_warning: true
       upload_artifact: true
       # No bundle_dir: the release builds the documentation into the wheel

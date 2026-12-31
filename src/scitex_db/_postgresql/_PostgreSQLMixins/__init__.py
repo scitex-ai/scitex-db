@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Time-stamp: "2025-02-27 22:13:18 (ywatanabe)"
-# File: ./scitex_repo/src/scitex/db/_PostgreSQLMixins/__init__.py
 
 from ._BackupMixin import _BackupMixin
 from ._BatchMixin import _BatchMixin

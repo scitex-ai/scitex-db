@@ -2,7 +2,7 @@
 
 Runs the real script with bash against a real PostgreSQL in a throwaway
 container (SCITEX_PG_EXEC = ``docker exec -i <container>``, as the
-clew-store instance does), real pg_dump / pg_restore / rsync / sha256sum.
+example-db instance does), real pg_dump / pg_restore / rsync / sha256sum.
 The offsite host is a second temp directory reached through SCITEX_PG_RSH,
 a remote-shell stand-in with ssh's calling convention (HOST CMD...).
 """
@@ -28,7 +28,7 @@ SCRIPT = (
     / "backup"
     / "dump-primary.sh"
 )
-OFFSITE = "pg-backups/test/clew-store-dumps"
+OFFSITE = "pg-backups/test/example-db-dumps"
 FAKE_RSH = """#!/bin/sh
 shift
 cd "$FAKE_REMOTE_HOME" || exit 255
