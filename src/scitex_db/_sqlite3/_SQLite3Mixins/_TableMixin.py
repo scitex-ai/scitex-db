@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Timestamp: "2025-09-11 05:47:57 (ywatanabe)"
-# File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_sqlite3/_SQLite3Mixins/_TableMixin.py
 # ----------------------------------------
 from __future__ import annotations
 import os
@@ -9,11 +7,8 @@ __FILE__ = __file__
 __DIR__ = os.path.dirname(__FILE__)
 # ----------------------------------------
 
-# Time-stamp: "2024-11-25 01:38:47 (ywatanabe)"
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_SQLite3Mixins/_TableMixin.py"
 
-# Time-stamp: "2024-11-11 19:13:19 (ywatanabe)"
 
 import sqlite3
 from typing import Any, Dict, List, Union

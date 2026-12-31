@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Timestamp: "2025-07-16 09:46:33 (ywatanabe)"
-# File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_sqlite3/_SQLite3Mixins/__init__.py
 # ----------------------------------------
 import os
 __FILE__ = __file__
 __DIR__ = os.path.dirname(__FILE__)
 # ----------------------------------------
-# Time-stamp: "2024-11-12 09:29:50 (ywatanabe)"
 
 from ._ArrayMixin import _ArrayMixin
 from ._BatchMixin import _BatchMixin

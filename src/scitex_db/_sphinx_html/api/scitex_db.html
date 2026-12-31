@@ -6,16 +6,16 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_db &mdash; SciTeX DB v0.4.0</title>
+  <title>scitex_db &mdash; SciTeX DB v0.7.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
       <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6c02275b"></script>
+      <script src="../_static/documentation_options.js?v=26f1c5af"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -23,17 +23,17 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="prev" title="Installation" href="../installation.html" /> 
+    <link rel="prev" title="Installation" href="../installation.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../index.html" class="icon icon-home">
             SciTeX DB
           </a>
@@ -58,6 +58,13 @@
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul class="current">
 <li class="toctree-l1 current"><a class="current reference internal" href="#">scitex_db</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#scitex_db.NotDuplicatesError"><code class="docutils literal notranslate"><span class="pre">NotDuplicatesError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="#scitex_db.PostgreSQL"><code class="docutils literal notranslate"><span class="pre">PostgreSQL</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#scitex_db.PostgreSQL.__init__"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.__init__()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#scitex_db.PostgreSQL.__call__"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.__call__()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#scitex_db.PostgreSQL.summary"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.summary</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#scitex_db.SQLite3"><code class="docutils literal notranslate"><span class="pre">SQLite3</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_db.SQLite3.__init__"><code class="docutils literal notranslate"><span class="pre">SQLite3.__init__()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_db.SQLite3.__enter__"><code class="docutils literal notranslate"><span class="pre">SQLite3.__enter__()</span></code></a></li>
@@ -94,14 +101,14 @@
       <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
       <li class="breadcrumb-item active">scitex_db</li>
       <li class="wy-breadcrumbs-aside">
-              <a href="https://github.com/ywatanabe1989/scitex-db/blob/develop/docs/sphinx/api/scitex_db.rst" class="fa fa-github"> Edit on GitHub</a>
+              <a href="https://github.com/scitex-ai/scitex-db/blob/develop/docs/sphinx/api/scitex_db.rst" class="fa fa-github"> Edit on GitHub</a>
       </li>
   </ul>
   <hr/>
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <section id="module-scitex_db">
 <span id="scitex-db"></span><h1>scitex_db<a class="headerlink" href="#module-scitex_db" title="Link to this heading"></a></h1>
 <p>Database operations module for scitex.</p>
@@ -109,6 +116,36 @@
 symbols are imported lazily via PEP 562 <code class="docutils literal notranslate"><span class="pre">__getattr__</span></code> so that
 <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">scitex_db</span></code> stays under the §10 cold-start budget — Click
 runs the CLI once per Tab press, and slow imports break tab-completion.</p>
+<dl class="py exception">
+<dt class="sig sig-object py" id="scitex_db.NotDuplicatesError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">scitex_db.</span></span><span class="sig-name descname"><span class="pre">NotDuplicatesError</span></span><a class="reference internal" href="../_modules/scitex_db/_sqlite3/_delete_duplicates.html#NotDuplicatesError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_db.NotDuplicatesError" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
+<p>Rows that would be deleted differ in a column left out of the comparison.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="scitex_db.PostgreSQL">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">scitex_db.</span></span><span class="sig-name descname"><span class="pre">PostgreSQL</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dbname</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">host</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'localhost'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">port</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5432</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_db/_postgresql/_PostgreSQL.html#PostgreSQL"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_db.PostgreSQL" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">_BackupMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_BatchMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_ConnectionMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_ImportExportMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_IndexMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_MaintenanceMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_QueryMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_RowMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_SchemaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_TableMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_TransactionMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">_BlobMixin</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="scitex_db.PostgreSQL.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dbname</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">user</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">host</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'localhost'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">port</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5432</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_db/_postgresql/_PostgreSQL.html#PostgreSQL.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_db.PostgreSQL.__init__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="scitex_db.PostgreSQL.__call__">
+<span class="sig-name descname"><span class="pre">__call__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">return_summary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">print_summary</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">table_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_db/_postgresql/_PostgreSQL.html#PostgreSQL.__call__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_db.PostgreSQL.__call__" title="Link to this definition"></a></dt>
+<dd><p>Display or return database summary.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="scitex_db.PostgreSQL.summary">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">summary</span></span><a class="headerlink" href="#scitex_db.PostgreSQL.summary" title="Link to this definition"></a></dt>
+<dd><p>Property to quickly access database summary.</p>
+</dd></dl>
+
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="scitex_db.SQLite3">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">scitex_db.</span></span><span class="sig-name descname"><span class="pre">SQLite3</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">db_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_temp</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compress_by_default</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">autocommit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'rwc'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_db/_sqlite3/_SQLite3.html#SQLite3"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_db.SQLite3" title="Link to this definition"></a></dt>
@@ -308,7 +345,7 @@ original error with a commit error would hide the cause.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>db_path</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Path to database file</p></li>
 <li><p><strong>verbose</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Print detailed results</p></li>
-<li><p><strong>fix_issues</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Attempt to fix detected issues</p></li>
+<li><p><strong>fix_issues</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Rebuild damaged indexes. Tables are never changed.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -337,7 +374,13 @@ Use scitex.db._sqlite3.delete_sqlite3_duplicates() instead.</p>
 <p>Preview opens an existing SQLite file without rebuilding tables. Apply mode
 deletes duplicate native ROWIDs in one transaction, preserving table schema.
 Apply enables foreign keys and runs normal DELETE triggers/cascade actions.
-Failures are logged and return <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code>.</p>
+Other failures are logged and return <code class="docutils literal notranslate"><span class="pre">(None,</span> <span class="pre">None)</span></code>.</p>
+<p>The default <code class="docutils literal notranslate"><span class="pre">columns=&quot;all&quot;</span></code> compares the columns that are no primary
+key, no BLOB (unless <code class="docutils literal notranslate"><span class="pre">include_blob</span></code>) and do not end in <code class="docutils literal notranslate"><span class="pre">_at</span></code>. When
+rows that match in these columns differ in a left-out column other than
+a surrogate <code class="docutils literal notranslate"><span class="pre">INTEGER</span> <span class="pre">PRIMARY</span> <span class="pre">KEY</span></code>, preview and apply raise
+<code class="docutils literal notranslate"><span class="pre">NotDuplicatesError</span></code> (a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>) that names the columns, and
+nothing is deleted. Columns given by name are used as given.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]]</span></p>
@@ -409,13 +452,13 @@ after SQL may already have executed. Callbacks are not sandboxed.</p>
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p>&#169; Copyright 2026, SciTeX.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -426,7 +469,7 @@ after SQL may already have executed. Callbacks are not sandboxed.</p>
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

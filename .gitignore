@@ -36,3 +36,10 @@ docs/sphinx/_build/
 .venv/
 .venv
 .worktrees/
+
+# Sphinx build intermediates
+.doctrees/
+.buildinfo
+
+# Local release and operations files
+/GITIGNORED/

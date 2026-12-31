@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Time-stamp: "2024-11-25 01:36:18 (ywatanabe)"
-# File: ./scitex_repo/src/scitex/db/_SQLite3Mixins/_ImportExportMixin.py
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_SQLite3Mixins/_ImportExportMixin.py"
 
 from numbers import Integral
 from typing import List
@@ -54,7 +51,12 @@ def _values_for(column: pd.Series, affinity: str) -> pd.Series:
         return column
     column = column.where(~column.isin(_MISSING_NUMBER), None)
     if affinity == "NONE":
-        return column.map(_parse_untyped, na_action="ignore")
+        # Series.map infers float64 for integers alongside missing fields.
+        return pd.Series(
+            [_parse_untyped(field) for field in column],
+            index=column.index,
+            dtype=object,
+        )
     # SQLite itself turns the text of a number into INTEGER or REAL, exactly.
     return column.map(lambda field: _BOOLEANS.get(field, field), na_action="ignore")
 

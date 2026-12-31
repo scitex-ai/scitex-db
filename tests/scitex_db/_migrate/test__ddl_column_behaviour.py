@@ -176,6 +176,16 @@ def test_a_bigint_primary_key_is_not_a_rowid_alias(workspace):
     assert aliases == []
 
 
+@pytest.mark.parametrize("definition", ["(id INTEGER PRIMARY KEY DESC)", "(id INTEGER PRIMARY KEY) WITHOUT ROWID"])
+def test_indexed_primary_key_is_not_a_rowid_alias(workspace, definition):
+    # Arrange
+    path = _store(workspace, f"CREATE TABLE c {definition}")
+    # Act
+    columns = _columns(path, "c")
+    # Assert
+    assert not columns[0].rowid_alias
+
+
 @pytest.fixture
 def unsatisfiable(workspace):
     """NOT NULL whose default is an expression we will not carry."""

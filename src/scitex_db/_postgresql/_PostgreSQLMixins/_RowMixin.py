@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Timestamp: "2025-02-27 22:15:30 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex_dev/src/scitex/db/_PostgreSQLMixins/_RowMixin.py
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_PostgreSQLMixins/_RowMixin.py"
 
 from typing import List, Optional
-import pandas as pd
 import psycopg2
+
+from ..._BaseMixins._BaseRowMixin import _rows_frame
 
 
 class _RowMixin:
@@ -51,7 +49,7 @@ class _RowMixin:
             elif return_as == "dict":
                 return [dict(zip(column_names, row)) for row in data]
             else:
-                return pd.DataFrame(data, columns=column_names)
+                return _rows_frame(data, column_names)
 
         except (Exception, psycopg2.Error) as err:
             raise ValueError(f"Query execution failed: {err}")

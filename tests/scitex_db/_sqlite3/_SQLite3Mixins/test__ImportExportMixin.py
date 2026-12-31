@@ -229,3 +229,12 @@ def test_unknown_csv_column_is_named_in_a_warning(tmp_path, caplog):
         _import(tmp_path, text)
     # Assert
     assert "surplus" in caplog.text
+
+
+def test_untyped_csv_number_keeps_its_digits_next_to_null(tmp_path):
+    # Arrange
+    text = "code,free\na,9007199254740993\nb,\n"
+    # Act
+    rows = _import(tmp_path, text)
+    # Assert
+    assert [row[-1] for row in rows] == [9007199254740993, None]

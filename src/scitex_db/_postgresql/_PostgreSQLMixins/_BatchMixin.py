@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Timestamp: "2025-02-27 22:14:16 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex_dev/src/scitex/db/_PostgreSQLMixins/_BatchMixin.py
 
-THIS_FILE = (
-    "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_PostgreSQLMixins/_BatchMixin.py"
-)
 
 from typing import List, Any, Optional, Dict, Union
+import numpy as np
 import pandas as pd
 from ..._BaseMixins._BaseBatchMixin import _BaseBatchMixin
+
+
+def _plain_number(value):
+    if isinstance(value, np.generic) and value.dtype.kind in "biuf":
+        return value.item()
+    return value
 
 
 def _require_same_keys(records: List[Dict[str, Any]], columns: List[str]) -> None:
@@ -64,7 +66,7 @@ class _BatchMixin(_BaseBatchMixin):
         if columns is None:
             columns = list(records[0].keys())
         _require_same_keys(records, columns)
-        return [tuple(record[col] for col in columns) for record in records]
+        return [tuple(_plain_number(record[col]) for col in columns) for record in records]
 
     def dataframe_to_sql(
         self, df: pd.DataFrame, table: str, if_exists: str = "fail"

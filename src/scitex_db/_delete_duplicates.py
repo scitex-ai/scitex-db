@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Timestamp: "2025-07-12 12:00:00 (ywatanabe)"
-# File: ./src/scitex/db/_delete_duplicates.py
 # ----------------------------------------
 import os
 

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Timestamp: "2025-02-27 22:14:45 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex_dev/src/scitex/db/_PostgreSQLMixins/_BlobMixin.py
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_PostgreSQLMixins/_BlobMixin.py"
+
+from ast import literal_eval
 
 import psycopg2
 import numpy as np
@@ -25,26 +24,30 @@ class _BlobMixin(_BaseBlobMixin):
         additional_columns: Dict[str, _Any] = None,
         batch_size: int = 1000,
     ) -> None:
-        with self.transaction():
-            if not isinstance(data, (np.ndarray, list)):
+        # Check the whole batch before writing any raw buffers.
+        arrays = data if isinstance(data, list) else [data]
+        for array in arrays:
+            if not isinstance(array, np.ndarray):
                 raise ValueError("Input must be a NumPy array or list of arrays")
+            if (
+                isinstance(array, np.ma.MaskedArray)
+                or array.dtype.hasobject
+                or array.dtype.names is not None
+            ):
+                raise ValueError(
+                    "Raw array storage cannot preserve masked, object or structured arrays"
+                )
 
+        with self.transaction():
             try:
                 if ids is not None:
                     if isinstance(ids, int):
                         ids = [ids]
-                        data = [data]
-                    if len(ids) != len(data):
-                        raise ValueError("Length of ids must match number of arrays")
+                    if len(ids) == 0 or len(ids) != len(arrays):
+                        raise ValueError("Nonempty ids must match the number of arrays")
 
-                    for id_, arr in zip(ids, data):
-                        if not isinstance(arr, np.ndarray):
-                            raise ValueError(
-                                f"Element for id {id_} must be a NumPy array"
-                            )
-
+                    for id_, arr in zip(ids, arrays):
                         binary = psycopg2.Binary(arr.tobytes())
-                        # binary = Binary(arr.tobytes())
                         columns = [
                             column,
                             f"{column}_dtype",
@@ -59,14 +62,14 @@ class _BlobMixin(_BaseBlobMixin):
                         update_cols = [f"{col}=%s" for col in columns]
                         query = f"UPDATE {table_name} SET {','.join(update_cols)} WHERE id=%s"
                         values.append(id_)
-                        self.execute(query, values)
+                        if self.execute(query, values).rowcount == 0:
+                            raise ValueError(f"No row of {table_name} has id {id_}")
 
                 else:
                     if not isinstance(data, np.ndarray):
                         raise ValueError("Single input must be a NumPy array")
 
-                    binary = psycopg2.Binary(arr.tobytes())
-                    # binary = Binary(data.tobytes())
+                    binary = psycopg2.Binary(data.tobytes())
                     columns = [column, f"{column}_dtype", f"{column}_shape"]
                     values = [binary, str(data.dtype), str(data.shape)]
 
@@ -77,7 +80,8 @@ class _BlobMixin(_BaseBlobMixin):
                     if where is not None:
                         update_cols = [f"{col}=%s" for col in columns]
                         query = f"UPDATE {table_name} SET {','.join(update_cols)} WHERE {where}"
-                        self.execute(query, values)
+                        if self.execute(query, values).rowcount == 0:
+                            raise ValueError(f"No row of {table_name} matches {where!r}")
                     else:
                         placeholders = ",".join(["%s" for _ in columns])
                         columns_str = ",".join(columns)
@@ -103,6 +107,8 @@ class _BlobMixin(_BaseBlobMixin):
                 query = f"SELECT id FROM {table_name}"
                 if where:
                     query += f" WHERE {where}"
+                if order_by:
+                    query += f" ORDER BY {order_by}"
                 self.execute(query)
                 ids = [row[0] for row in self.cursor.fetchall()]
             elif isinstance(ids, int):
@@ -115,25 +121,20 @@ class _BlobMixin(_BaseBlobMixin):
                 batch_ids = unique_ids[idx : idx + batch_size]
                 placeholders = ",".join(["%s" for _ in batch_ids])
 
+                condition = f"WHERE id IN ({placeholders})"
+                if where:
+                    condition += f" AND ({where})"
+
+                query = f"SELECT id, {column}"
                 try:
-                    query = f"""
-                        SELECT id, {column},
-                               {column}_dtype,
-                               {column}_shape
-                        FROM {table_name}
-                        WHERE id IN ({placeholders})
-                    """
-                    self.execute(query, batch_ids)
+                    self.execute(
+                        f"{query}, {column}_dtype, {column}_shape FROM {table_name} {condition}",
+                        batch_ids,
+                    )
                     has_metadata = True
                 except psycopg2.Error:
-                    query = f"SELECT id, {column} FROM {table_name} WHERE id IN ({placeholders})"
-                    self.execute(query, batch_ids)
+                    self.execute(f"{query} FROM {table_name} {condition}", batch_ids)
                     has_metadata = False
-
-                if where:
-                    query += f" AND {where}"
-                if order_by:
-                    query += f" ORDER BY {order_by}"
 
                 results = self.cursor.fetchall()
                 if results:
@@ -142,7 +143,7 @@ class _BlobMixin(_BaseBlobMixin):
                             id_val, blob, dtype_str, shape_str = result
                             data = np.frombuffer(
                                 bytes(blob), dtype=np.dtype(dtype_str)
-                            ).reshape(eval(shape_str))
+                            ).reshape(literal_eval(shape_str))
                         else:
                             id_val, blob = result
                             data = (
@@ -174,7 +175,7 @@ class _BlobMixin(_BaseBlobMixin):
         binary_data = bytes(binary_data)
         if dtype_str and shape_str:
             return np.frombuffer(binary_data, dtype=np.dtype(dtype_str)).reshape(
-                eval(shape_str)
+                literal_eval(shape_str)
             )
         elif dtype and shape:
             return np.frombuffer(binary_data, dtype=dtype).reshape(shape)

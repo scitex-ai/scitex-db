@@ -31,7 +31,7 @@ SCRIPT = (
     / "wal-sync-primary.sh"
 )
 SEGMENT_BYTES = 4096  # the script's WAL segment size, shrunk for speed
-OFFSITE_PATH = "pg-backups/nas-03/wal-archive"
+OFFSITE_PATH = "pg-backups/primary/wal-archive"
 AGED = time.time() - 20 * 86400  # older than the 14-day retention
 HEALTHY = {
     "in_recovery": "f",

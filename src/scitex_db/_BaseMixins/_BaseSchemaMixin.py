@@ -1,11 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Time-stamp: "2024-11-24 22:14:24 (ywatanabe)"
-# File: ./scitex_repo/src/scitex/db/_Basemodules/_BaseSchemaMixin.py
 
-THIS_FILE = (
-    "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_Basemodules/_BaseSchemaMixin.py"
-)
 
 from typing import List, Dict, Any, Optional
 

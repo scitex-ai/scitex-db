@@ -267,8 +267,8 @@ def finalize(
     only the second was answerable before. A canonical-store guard needs the
     first, and it cannot key on the ADDRESS used to reach a database: the same
     file is reachable by more than one spelling, measured on scitex-cards' live
-    store where ``schema_meta.store_path`` says ``/home/agent/...`` while this
-    package reaches the identical inode as ``/home/ywatanabe/...``. Both are
+    store where ``schema_meta.store_path`` says ``/srv/source/...`` while this
+    package reaches the identical inode as ``/srv/mounted-source/...``. Both are
     correct; neither is an identity. scitex-cards keys theirs on a ``store_uuid``
     held INSIDE the store, and that is the value this carries across.
 
