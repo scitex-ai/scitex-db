@@ -45,11 +45,14 @@ def test_unmatched_update_keeps_all_rows(arrays, selection):
     assert (refused, rows) == (True, [])
 
 
-@pytest.mark.parametrize("data", [
-    np.array(["a", None, 3], dtype=object),
-    np.ma.array([1.0, 2.0], mask=[False, True]),
-    np.zeros(2, dtype=[("t", "f8"), ("n", "i4")]),
-])
+@pytest.mark.parametrize(
+    "data",
+    [
+        np.array(["a", None, 3], dtype=object),
+        np.ma.array([1.0, 2.0], mask=[False, True]),
+        np.zeros(2, dtype=[("t", "f8"), ("n", "i4")]),
+    ],
+)
 @pytest.mark.parametrize("batch", [True, False])
 def test_lossy_array_is_refused_before_connecting(data, batch):
     # Arrange
@@ -74,3 +77,38 @@ def test_load_array_applies_where_to_selected_ids(arrays):
     result = arrays.load_array("arrays", "data", ids=[1, 2], where="id=2 OR id=3")
     # Assert
     assert result.tolist() == [[2]]
+
+
+@pytest.mark.parametrize("data", [np.array([1, 2]), [np.array([1, 2])]])
+def test_one_id_accepts_one_array(arrays, data):
+    # Arrange
+    row_id = 2
+    # Act
+    arrays.save_array("arrays", data, ids=[row_id])
+    result = arrays.load_array("arrays", "data", ids=row_id)
+    # Assert
+    assert result.tolist() == [[1, 2]]
+
+
+def test_order_by_applies_across_all_array_batches(arrays):
+    # Arrange
+    arrays.save_array("arrays", [np.array([1]), np.array([2])], ids=[1, 2])
+    # Act
+    result = arrays.load_array("arrays", "data", order_by="id DESC", batch_size=1)
+    # Assert
+    assert result.tolist() == [[2], [1]]
+
+
+def test_binary_to_array_rejects_nonliteral_shape():
+    # Arrange
+    db = PostgreSQL()
+    original = np.array([1, 2])
+    # Act
+    try:
+        db.binary_to_array(original.tobytes(), original.dtype.str, "(1 + 1,)")
+    except ValueError:
+        refused = True
+    else:
+        refused = False
+    # Assert
+    assert refused

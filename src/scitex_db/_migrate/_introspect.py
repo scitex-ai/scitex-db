@@ -34,7 +34,7 @@ from typing import Any, Iterator, Sequence
 
 from .._sqlite3._rebuild_table import clauses, split_create_table
 from .._sqlite3._rowid import rowid_alias
-from ._ddl import Column
+from ._ddl import Column, quote_identifier
 
 __all__ = [
     "IntrospectionError",
@@ -420,9 +420,11 @@ def read_rows(
             f"{table}: batch_size must be at least 1, got {batch_size}."
         )
 
-    select = ", ".join(f'"{c}"' for c in columns)
-    order = ", ".join(f'"{k}"' for k in key_columns)
-    cursor = conn.execute(f'SELECT {select} FROM "{table}" ORDER BY {order}')
+    select = ", ".join(map(quote_identifier, columns))
+    order = ", ".join(map(quote_identifier, key_columns))
+    cursor = conn.execute(
+        f"SELECT {select} FROM {quote_identifier(table)} ORDER BY {order}"
+    )
     try:
         while rows := cursor.fetchmany(batch_size):
             for row in rows:

@@ -1,7 +1,6 @@
 <!-- ---
 !-- Timestamp: 2025-07-15 09:07:01
-!-- Author: ywatanabe
-!-- File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_sqlite3/README.md
+!-- File: /ssh:sp:example.db
 !-- --- -->
 
 # SQLite3 with NumPy and Compression

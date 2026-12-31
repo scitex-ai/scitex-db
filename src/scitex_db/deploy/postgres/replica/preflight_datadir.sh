@@ -1,41 +1,5 @@
 #!/usr/bin/env bash
-# Pre-start gate for the fleet card store's PostgreSQL 18 datadir.
-#
-# WHY THIS EXISTS
-#   2026-08-18/19 the fleet card store crash-looped 1222 times and was
-#   unreachable for every agent on the host. Three successive FATALs, each
-#   masking the next:
-#       1. data directory has invalid permissions      (775; PG needs 0700/0750)
-#       2. could not open directory "pg_notify"        (No such file or directory)
-#       3. could not open directory "pg_logical/snapshots"
-#   Every missing path was an EMPTY directory. base/ global/ pg_wal/ survived
-#   with all their real data. Something that does not preserve empty
-#   directories restored the tree and recreated what it did restore under
-#   umask 002. Nothing repaired it and nothing alerted; it spun until a human
-#   noticed they could not read their own cards.
-#
-#   PostgreSQL will not create these itself and will not start without them,
-#   so the failure is permanent until repaired by hand. This script makes it
-#   self-healing: the same defect now costs one restart, not 1222.
-#
-# THE REQUIRED SET IS MEASURED, NOT RECALLED
-#   REQUIRED_EMPTY_DIRS below was enumerated from a live, healthy PG18 datadir
-#   (scitex-compute-02, 2026-08-19) by listing every directory with zero
-#   entries. The by-hand repair applied during the incident created 12 of them
-#   and MISSED three -- pg_dynshmem, pg_wal/archive_status, pg_wal/summaries --
-#   which is exactly the failure mode this script removes.
-#
-# CONTRACT
-#   argv[1]  datadir (default: /home/ywatanabe/.scitex/pg/18/main)
-#   exit 0   datadir verified startable (repaired first, if it needed it)
-#   exit 69  datadir absent or not a directory        (EX_UNAVAILABLE)
-#   exit 78  datadir present but unrepairable         (EX_CONFIG)
-#   Declared codes, never bare 1/2: those already mean "generic failure" and
-#   "usage error" to every caller, so a renamed or missing verb would
-#   impersonate one of ours.
-#
-# Idempotent. Only ever creates empty directories and tightens the datadir
-# mode. Never writes, moves or deletes anything holding data.
+# Check and prepare an existing PostgreSQL 18 data directory.
 
 set -uo pipefail
 
@@ -43,7 +7,7 @@ readonly EX_OK=0
 readonly EX_UNAVAILABLE=69
 readonly EX_CONFIG=78
 
-readonly DATADIR="${1:-/home/ywatanabe/.scitex/pg/18/main}"
+readonly DATADIR="${1:-$HOME/.scitex/pg/18/main}"
 
 # Directories PostgreSQL 18 requires to exist but leaves empty in steady state.
 # Measured from a healthy datadir -- see header.
@@ -142,14 +106,7 @@ done
 (( ${#missing[@]} == 0 )) || die "$EX_CONFIG" \
   "post-repair verification failed: still missing ${missing[*]}"
 
-# --- 5. report, and RAISE A REPAIR AS AN EVENT --------------------------------
-#
-# A silently self-healing gate is worse than no gate for the defect UPSTREAM of
-# it. scitex-cards (package owner) put it exactly right on the incident card,
-# 2026-08-19: "if ExecStartPre fixes it quietly, the 1223rd occurrence looks
-# identical to a clean boot and the actual defect -- the restore path -- never
-# gets found." The store must still come up, so the repair is not fatal; but it
-# files a card, because a datadir does not lose directories on its own.
+# Report repairs and run the optional alert handler.
 if (( ${#created[@]} > 0 )) || [[ -n "${repaired_mode:-}" ]]; then
   detail=""
   [[ -n "${repaired_mode:-}" ]] && detail+="  mode was ${orig_mode:-?}, tightened to 0700 (PostgreSQL requires 0700/0750)"$'\n'
@@ -159,7 +116,7 @@ if (( ${#created[@]} > 0 )) || [[ -n "${repaired_mode:-}" ]]; then
   printf '%s' "$detail" >&2
   log "  raising this as an alert: the repair succeeded, the RESTORE PATH did not"
 
-  ALERTER=/home/ywatanabe/.scitex/pg/alert_card_store.sh
+  ALERTER="$HOME/.scitex/pg/alert_card_store.sh"
   if [[ -x "$ALERTER" ]]; then
     # Non-fatal by design: the datadir IS startable now, and refusing to start
     # postgres because we could not raise a card would turn a repaired store

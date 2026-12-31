@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Timestamp: "2025-07-16 14:00:04 (ywatanabe)"
-# File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_sqlite3/_delete_duplicates.py
 # ----------------------------------------
 import os
 import sys
@@ -9,7 +7,6 @@ import sys
 __FILE__ = __file__
 __DIR__ = os.path.dirname(__FILE__)
 # ----------------------------------------
-# Time-stamp: "2024-11-11 14:16:58 (ywatanabe)"
 
 import sqlite3
 from pathlib import Path
@@ -171,6 +168,7 @@ def _refuse_rows_that_differ_elsewhere(
         found = cursor.execute(
             f"SELECT 1 FROM {table_sql} GROUP BY {group_columns} "
             f"HAVING COUNT(DISTINCT {column_sql} COLLATE BINARY) > 1 "
+            f"OR COUNT(DISTINCT typeof({column_sql})) > 1 "
             f"OR (COUNT({column_sql}) > 0 AND COUNT({column_sql}) < COUNT(*)) "
             "LIMIT 1"
         ).fetchone()

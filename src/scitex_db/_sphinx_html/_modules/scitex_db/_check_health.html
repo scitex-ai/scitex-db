@@ -5,33 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_db._check_health &mdash; SciTeX DB v0.4.0</title>
+  <title>scitex_db._check_health &mdash; SciTeX DB v0.7.1</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
       <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=6c02275b"></script>
+      <script src="../../_static/documentation_options.js?v=26f1c5af"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
-    <link rel="search" title="Search" href="../../search.html" /> 
+    <link rel="search" title="Search" href="../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../index.html" class="icon icon-home">
             SciTeX DB
           </a>
@@ -56,6 +56,13 @@
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../api/scitex_db.html">scitex_db</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../api/scitex_db.html#scitex_db.NotDuplicatesError"><code class="docutils literal notranslate"><span class="pre">NotDuplicatesError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/scitex_db.html#scitex_db.PostgreSQL"><code class="docutils literal notranslate"><span class="pre">PostgreSQL</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../api/scitex_db.html#scitex_db.PostgreSQL.__init__"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.__init__()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/scitex_db.html#scitex_db.PostgreSQL.__call__"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.__call__()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../api/scitex_db.html#scitex_db.PostgreSQL.summary"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.summary</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="../../api/scitex_db.html#scitex_db.SQLite3"><code class="docutils literal notranslate"><span class="pre">SQLite3</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_db.html#scitex_db.SQLite3.__init__"><code class="docutils literal notranslate"><span class="pre">SQLite3.__init__()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_db.html#scitex_db.SQLite3.__enter__"><code class="docutils literal notranslate"><span class="pre">SQLite3.__enter__()</span></code></a></li>
@@ -99,12 +106,10 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for scitex_db._check_health</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
 <span class="c1"># -*- coding: utf-8 -*-</span>
-<span class="c1"># Timestamp: "2025-09-10 08:05:21 (ywatanabe)"</span>
-<span class="c1"># File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_check_health.py</span>
 <span class="c1"># ----------------------------------------</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
@@ -112,6 +117,7 @@
 <span class="n">__DIR__</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">__FILE__</span><span class="p">)</span>
 <span class="c1"># ----------------------------------------</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">closing</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span>
@@ -124,6 +130,23 @@
 <span class="n">log</span> <span class="o">=</span> <span class="n">slogging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="n">_SQLITE_HEADER_BYTES</span> <span class="o">=</span> <span class="mi">100</span>
+
+
+<span class="c1"># What PRAGMA integrity_check says when an index disagrees with its intact table.</span>
+<span class="n">_INDEX_FAULT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"missing from index|wrong # of entries in index"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_rebuild_indexes</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">results</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Rebuild every index from its table; True when the database is sound after it."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"REINDEX"</span><span class="p">)</span>
+        <span class="n">sound</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA integrity_check"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ok"</span>
+    <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="n">results</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Rebuilding the indexes failed: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">sound</span><span class="p">:</span>
+        <span class="n">results</span><span class="p">[</span><span class="s2">"recommendations"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Damaged indexes were rebuilt"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sound</span>
 
 
 <div class="viewcode-block" id="check_health">
@@ -140,7 +163,7 @@
 <span class="sd">    verbose : bool, default True</span>
 <span class="sd">        Print detailed results</span>
 <span class="sd">    fix_issues : bool, default False</span>
-<span class="sd">        Attempt to fix detected issues</span>
+<span class="sd">        Rebuild damaged indexes. Tables are never changed.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -188,10 +211,17 @@
             <span class="p">)</span>
 
             <span class="k">if</span> <span class="n">results</span><span class="p">[</span><span class="s2">"integrity"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"CORRUPTED"</span><span class="p">:</span>
-                <span class="n">results</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Database integrity check failed"</span><span class="p">)</span>
-                <span class="n">results</span><span class="p">[</span><span class="s2">"recommendations"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                    <span class="s2">"Run VACUUM or restore from backup"</span>
-                <span class="p">)</span>
+                <span class="n">faults</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">integrity_result</span><span class="p">]</span>
+                <span class="n">only_indexes</span> <span class="o">=</span> <span class="nb">all</span><span class="p">(</span><span class="n">_INDEX_FAULT</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">fault</span><span class="p">)</span> <span class="k">for</span> <span class="n">fault</span> <span class="ow">in</span> <span class="n">faults</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">fix_issues</span> <span class="ow">and</span> <span class="n">only_indexes</span> <span class="ow">and</span> <span class="n">_rebuild_indexes</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">results</span><span class="p">):</span>
+                    <span class="n">results</span><span class="p">[</span><span class="s2">"integrity"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"OK"</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">results</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Database integrity check failed"</span><span class="p">)</span>
+                    <span class="n">results</span><span class="p">[</span><span class="s2">"recommendations"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                        <span class="s2">"Only indexes are damaged: run with fix_issues=True"</span>
+                        <span class="k">if</span> <span class="n">only_indexes</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">fix_issues</span>
+                        <span class="k">else</span> <span class="s2">"Restore from backup"</span>
+                    <span class="p">)</span>
 
             <span class="c1"># Get table information</span>
             <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT name FROM sqlite_master WHERE type='table'"</span><span class="p">)</span>
@@ -260,20 +290,6 @@
                 <span class="n">results</span><span class="p">[</span><span class="s2">"recommendations"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="s2">"Consider enabling auto_vacuum for large databases"</span>
                 <span class="p">)</span>
-
-            <span class="c1"># Attempt fixes if requested</span>
-            <span class="k">if</span> <span class="n">fix_issues</span> <span class="ow">and</span> <span class="n">results</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]:</span>
-                <span class="k">if</span> <span class="s2">"CORRUPTED"</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]):</span>
-                    <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
-                        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Attempting to fix corruption with VACUUM..."</span><span class="p">)</span>
-                    <span class="k">try</span><span class="p">:</span>
-                        <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"VACUUM"</span><span class="p">)</span>
-                        <span class="n">conn</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
-                        <span class="n">results</span><span class="p">[</span><span class="s2">"recommendations"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                            <span class="s2">"Database vacuumed successfully"</span>
-                        <span class="p">)</span>
-                    <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span> <span class="k">as</span> <span class="n">ee</span><span class="p">:</span>
-                        <span class="n">results</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"VACUUM failed: </span><span class="si">{</span><span class="n">ee</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span> <span class="k">as</span> <span class="n">ee</span><span class="p">:</span>
         <span class="n">results</span><span class="p">[</span><span class="s2">"issues"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Database connection failed: </span><span class="si">{</span><span class="n">ee</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -477,13 +493,13 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p>&#169; Copyright 2026, SciTeX.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -494,7 +510,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

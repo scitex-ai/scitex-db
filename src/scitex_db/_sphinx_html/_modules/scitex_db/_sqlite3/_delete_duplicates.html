@@ -5,33 +5,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_db._sqlite3._delete_duplicates &mdash; SciTeX DB v0.4.0</title>
+  <title>scitex_db._sqlite3._delete_duplicates &mdash; SciTeX DB v0.7.1</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
-  
+
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=6c02275b"></script>
+      <script src="../../../_static/documentation_options.js?v=26f1c5af"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="../../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
-    <link rel="search" title="Search" href="../../../search.html" /> 
+    <link rel="search" title="Search" href="../../../search.html" />
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
 
-          
-          
+
+
           <a href="../../../index.html" class="icon icon-home">
             SciTeX DB
           </a>
@@ -56,6 +56,13 @@
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_db.html">scitex_db</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/scitex_db.html#scitex_db.NotDuplicatesError"><code class="docutils literal notranslate"><span class="pre">NotDuplicatesError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/scitex_db.html#scitex_db.PostgreSQL"><code class="docutils literal notranslate"><span class="pre">PostgreSQL</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_db.html#scitex_db.PostgreSQL.__init__"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.__init__()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_db.html#scitex_db.PostgreSQL.__call__"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.__call__()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_db.html#scitex_db.PostgreSQL.summary"><code class="docutils literal notranslate"><span class="pre">PostgreSQL.summary</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="../../../api/scitex_db.html#scitex_db.SQLite3"><code class="docutils literal notranslate"><span class="pre">SQLite3</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_db.html#scitex_db.SQLite3.__init__"><code class="docutils literal notranslate"><span class="pre">SQLite3.__init__()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_db.html#scitex_db.SQLite3.__enter__"><code class="docutils literal notranslate"><span class="pre">SQLite3.__enter__()</span></code></a></li>
@@ -99,12 +106,10 @@
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
-             
+
   <h1>Source code for scitex_db._sqlite3._delete_duplicates</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
 <span class="c1"># -*- coding: utf-8 -*-</span>
-<span class="c1"># Timestamp: "2025-07-16 14:00:04 (ywatanabe)"</span>
-<span class="c1"># File: /ssh:sp:/home/ywatanabe/proj/scitex_repo/src/scitex/db/_sqlite3/_delete_duplicates.py</span>
 <span class="c1"># ----------------------------------------</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
@@ -112,7 +117,6 @@
 <span class="n">__FILE__</span> <span class="o">=</span> <span class="vm">__file__</span>
 <span class="n">__DIR__</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">__FILE__</span><span class="p">)</span>
 <span class="c1"># ----------------------------------------</span>
-<span class="c1"># Time-stamp: "2024-11-11 14:16:58 (ywatanabe)"</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
@@ -120,6 +124,8 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">scitex_logging</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">slogging</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">._rowid</span><span class="w"> </span><span class="kn">import</span> <span class="n">rowid_alias</span>
 
 <span class="n">log</span> <span class="o">=</span> <span class="n">slogging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
@@ -227,6 +233,69 @@
     <span class="k">return</span> <span class="n">columns</span>
 
 
+<div class="viewcode-block" id="NotDuplicatesError">
+<a class="viewcode-back" href="../../../api/scitex_db.html#scitex_db.NotDuplicatesError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">NotDuplicatesError</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Rows that would be deleted differ in a column left out of the comparison."""</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_quote_identifier</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s1">'"'</span> <span class="o">+</span> <span class="n">name</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'"'</span><span class="p">,</span> <span class="s1">'""'</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'"'</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_left_out_columns</span><span class="p">(</span>
+    <span class="n">cursor</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Cursor</span><span class="p">,</span> <span class="n">table_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">compared</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Include generated columns and exempt only a true rowid alias."""</span>
+    <span class="n">table_sql</span> <span class="o">=</span> <span class="n">_quote_identifier</span><span class="p">(</span><span class="n">table_name</span><span class="p">)</span>
+    <span class="n">table_info</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"PRAGMA table_xinfo(</span><span class="si">{</span><span class="n">table_sql</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">table_info</span><span class="p">:</span>
+        <span class="c1"># Without the columns nothing can be compared: never pass unchecked.</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot read the columns of table </span><span class="si">{</span><span class="n">table_name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">surrogate</span> <span class="o">=</span> <span class="n">rowid_alias</span><span class="p">(</span><span class="n">cursor</span><span class="o">.</span><span class="n">connection</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">table_info</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">col</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">table_info</span> <span class="k">if</span> <span class="n">col</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">compared</span> <span class="ow">and</span> <span class="n">col</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">surrogate</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_refuse_rows_that_differ_elsewhere</span><span class="p">(</span>
+    <span class="n">cursor</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Cursor</span><span class="p">,</span> <span class="n">table_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">columns</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Refuse the default column choice when it would delete non-duplicates.</span>
+
+<span class="sd">    ``columns="all"`` leaves out the primary key, BLOB columns (unless</span>
+<span class="sd">    ``include_blob``) and columns ending in ``_at``. Only a surrogate</span>
+<span class="sd">    ``INTEGER PRIMARY KEY`` may differ between a deleted row and the row that</span>
+<span class="sd">    is kept: a difference in any other left-out column means the rows are no</span>
+<span class="sd">    duplicates.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">columns</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">table_sql</span> <span class="o">=</span> <span class="n">_quote_identifier</span><span class="p">(</span><span class="n">table_name</span><span class="p">)</span>
+    <span class="n">group_columns</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_quote_identifier</span><span class="p">(</span><span class="n">col</span><span class="p">)</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">)</span>
+    <span class="n">differing</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">_left_out_columns</span><span class="p">(</span><span class="n">cursor</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">columns</span><span class="p">):</span>
+        <span class="n">column_sql</span> <span class="o">=</span> <span class="n">_quote_identifier</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+        <span class="c1"># More than one value, or NULL beside a value, within one group.</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"SELECT 1 FROM </span><span class="si">{</span><span class="n">table_sql</span><span class="si">}</span><span class="s2"> GROUP BY </span><span class="si">{</span><span class="n">group_columns</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"HAVING COUNT(DISTINCT </span><span class="si">{</span><span class="n">column_sql</span><span class="si">}</span><span class="s2"> COLLATE BINARY) &gt; 1 "</span>
+            <span class="sa">f</span><span class="s2">"OR COUNT(DISTINCT typeof(</span><span class="si">{</span><span class="n">column_sql</span><span class="si">}</span><span class="s2">)) &gt; 1 "</span>
+            <span class="sa">f</span><span class="s2">"OR (COUNT(</span><span class="si">{</span><span class="n">column_sql</span><span class="si">}</span><span class="s2">) &gt; 0 AND COUNT(</span><span class="si">{</span><span class="n">column_sql</span><span class="si">}</span><span class="s2">) &lt; COUNT(*)) "</span>
+            <span class="s2">"LIMIT 1"</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+            <span class="n">differing</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">differing</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">NotDuplicatesError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Refusing to delete from </span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s2">: rows that match in "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span><span class="si">}</span><span class="s2"> differ in columns left out of the comparison: "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">differing</span><span class="p">)</span><span class="si">}</span><span class="s2">. They are no duplicates. To delete on chosen "</span>
+            <span class="sa">f</span><span class="s2">"columns anyway, name them, for example columns=</span><span class="si">{</span><span class="n">columns</span><span class="si">!r}</span><span class="s2">."</span>
+        <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_fetch_as_df</span><span class="p">(</span>
     <span class="n">cursor</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Cursor</span><span class="p">,</span> <span class="n">columns</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">table_name</span><span class="p">:</span> <span class="nb">str</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
@@ -330,7 +399,14 @@
 <span class="sd">    Preview opens an existing SQLite file without rebuilding tables. Apply mode</span>
 <span class="sd">    deletes duplicate native ROWIDs in one transaction, preserving table schema.</span>
 <span class="sd">    Apply enables foreign keys and runs normal DELETE triggers/cascade actions.</span>
-<span class="sd">    Failures are logged and return ``(None, None)``.</span>
+<span class="sd">    Other failures are logged and return ``(None, None)``.</span>
+
+<span class="sd">    The default ``columns="all"`` compares the columns that are no primary</span>
+<span class="sd">    key, no BLOB (unless ``include_blob``) and do not end in ``_at``. When</span>
+<span class="sd">    rows that match in these columns differ in a left-out column other than</span>
+<span class="sd">    a surrogate ``INTEGER PRIMARY KEY``, preview and apply raise</span>
+<span class="sd">    ``NotDuplicatesError`` (a ``ValueError``) that names the columns, and</span>
+<span class="sd">    nothing is deleted. Columns given by name are used as given.</span>
 <span class="sd">    """</span>
     <span class="n">conn</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
@@ -346,7 +422,10 @@
             <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
         <span class="n">cursor</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span>
 
+        <span class="n">default_columns</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">columns</span> <span class="o">==</span> <span class="s2">"all"</span>
         <span class="n">columns</span> <span class="o">=</span> <span class="n">_determine_columns</span><span class="p">(</span><span class="n">cursor</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">columns</span><span class="p">,</span> <span class="n">include_blob</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">default_columns</span><span class="p">:</span>
+            <span class="n">_refuse_rows_that_differ_elsewhere</span><span class="p">(</span><span class="n">cursor</span><span class="p">,</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">columns</span><span class="p">)</span>
         <span class="n">columns_str</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
@@ -373,7 +452,7 @@
             <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">target</span> <span class="ow">or</span> <span class="n">target</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"table"</span> <span class="ow">or</span> <span class="n">table_name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"sqlite_"</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Apply requires an application table with a native ROWID"</span><span class="p">)</span>
-            <span class="n">table_info</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"PRAGMA table_info(</span><span class="si">{</span><span class="n">table_sql</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+            <span class="n">table_info</span> <span class="o">=</span> <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"PRAGMA table_xinfo(</span><span class="si">{</span><span class="n">table_sql</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
             <span class="n">ascii_case</span> <span class="o">=</span> <span class="nb">str</span><span class="o">.</span><span class="n">maketrans</span><span class="p">(</span><span class="s2">"ABCDEFGHIJKLMNOPQRSTUVWXYZ"</span><span class="p">,</span> <span class="s2">"abcdefghijklmnopqrstuvwxyz"</span><span class="p">)</span>
             <span class="n">available</span> <span class="o">=</span> <span class="p">{</span><span class="n">column</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">ascii_case</span><span class="p">):</span> <span class="n">column</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">table_info</span><span class="p">}</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">columns</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">column</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">ascii_case</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">available</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">):</span>
@@ -404,6 +483,9 @@
 
         <span class="k">return</span> <span class="n">total_rows</span><span class="p">,</span> <span class="n">total_duplicates</span>
 
+    <span class="k">except</span> <span class="n">NotDuplicatesError</span><span class="p">:</span>
+        <span class="c1"># The refusal must reach the caller; nothing was deleted.</span>
+        <span class="k">raise</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"An error occurred: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
@@ -424,13 +506,13 @@
   <hr/>
 
   <div role="contentinfo">
-    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+    <p>&#169; Copyright 2026, SciTeX.</p>
   </div>
 
   Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
     <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
     provided by <a href="https://readthedocs.org">Read the Docs</a>.
-   
+
 
 </footer>
         </div>
@@ -441,7 +523,7 @@
       jQuery(function () {
           SphinxRtdTheme.Navigation.enable(true);
       });
-  </script> 
+  </script>
 
 </body>
 </html>

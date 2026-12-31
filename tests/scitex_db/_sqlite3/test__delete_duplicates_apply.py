@@ -276,6 +276,11 @@ def test_default_columns_delete_rows_equal_outside_the_surrogate_key(tmp_path):
 @pytest.mark.parametrize(
     "definition, rows, omitted",
     [
+        (
+            "id INTEGER PRIMARY KEY, ch TEXT, value_at",
+            "(1,'c1',1),(2,'c1',1.0)",
+            "value_at",
+        ),
         ("id INTEGER PRIMARY KEY DESC, ch TEXT", "(1,'c1'),(2,'c1')", "id"),
         (
             "id INTEGER PRIMARY KEY, ch TEXT, recorded_at TEXT COLLATE NOCASE",

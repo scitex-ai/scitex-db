@@ -43,3 +43,16 @@ def test_preflight_identifies_null_primary_keys(source):
     report = preflight(str(path), plan)
     # Assert
     assert (report.ok, "NULL" in report.summary()) == (False, True)
+
+
+def test_read_rows_quotes_table_and_column_names(tmp_path):
+    # Arrange
+    path = tmp_path / "quoted.db"
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute('CREATE TABLE "a""b" ("x""y" INTEGER PRIMARY KEY)')
+        conn.execute('INSERT INTO "a""b" VALUES (7)')
+    # Act
+    with closing(connect_readonly(path)) as conn:
+        rows = list(read_rows(conn, 'a"b', ['x"y'], ['x"y']))
+    # Assert
+    assert rows == [{'x"y': 7}]

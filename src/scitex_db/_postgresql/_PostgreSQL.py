@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Time-stamp: "2024-11-25 02:00:06 (ywatanabe)"
-# File: ./scitex_repo/src/scitex/db/_postgresql/_PostgreSQL.py
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/db/_postgresql/_PostgreSQL.py"
 
 from typing import List, Optional
 
