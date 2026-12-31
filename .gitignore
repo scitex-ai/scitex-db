@@ -40,3 +40,6 @@ docs/sphinx/_build/
 # Sphinx build intermediates
 .doctrees/
 .buildinfo
+
+# Local release and operations files
+/GITIGNORED/
